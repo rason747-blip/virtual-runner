@@ -1,0 +1,36 @@
+name: RunFriend
+options: { bundleIdPrefix: app.runfriend, deploymentTarget: { iOS: "16.0" } }
+targets:
+  RunFriend:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      - { path: ../friend, type: folder, buildPhase: resources }
+      - { path: js, type: folder, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.runfriend.ios
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge.h
+        GCC_OPTIMIZATION_LEVEL: "3"
+        GCC_WARN_INHIBIT_ALL_WARNINGS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: 같이 뛰는 친구
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: ko
+        UILaunchScreen: {}
+        UIBackgroundModes: [location, audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        NSLocationWhenInUseUsageDescription: 달린 거리와 페이스를 재는 데 씁니다. 위치는 휴대폰 밖으로 보내지 않습니다.
+        NSMotionUsageDescription: 친구가 내 발걸음 빠르기에 맞춰 뛰는 데 씁니다.
+        ITSAppUsesNonExemptEncryption: false

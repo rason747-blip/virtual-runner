@@ -1,0 +1,106 @@
+import AVFoundation
+import CoreLocation
+import CoreMotion
+import JavaScriptCore
+import UIKit
+
+/// 친구의 판단(웹판 JS)을 돌리고 위치, 움직임, 소리, 화면을 이어 준다. 화면이 꺼져도 위치와 소리가 앱을 깨워 둔다
+final class Brain: NSObject, CLLocationManagerDelegate {
+    private let js = JSContext()!, gps = CLLocationManager(), motion = CMMotionManager(), sound = Sound()
+    private weak var screen: Screen?
+    private var app: JSValue!, timer: Timer?, wantGps = false, booted = false, shown = true
+    private let test = ProcessInfo.processInfo.environment["FRIEND_TEST"] != nil, t0 = Date(); private var beats = 0
+
+    init(screen: Screen) {
+        self.screen = screen; super.init()
+        gps.delegate = self; gps.desiredAccuracy = kCLLocationAccuracyBest; gps.activityType = .fitness; gps.pausesLocationUpdatesAutomatically = false
+        gps.allowsBackgroundLocationUpdates = true; gps.showsBackgroundLocationIndicator = true
+        js.exceptionHandler = { [weak self] _, e in self?.log("오류 \(e?.toString() ?? "") \(e?.objectForKeyedSubscript("line")?.toString() ?? "")") }
+    }
+    func tree(_ text: String) {
+        if !booted {
+            booted = true; bridge()
+            for f in ["shim.js", "tracker.js", "game.js", "buddy.js", "sound.js", "sound-app.js"] { run(f) }
+            app = js.objectForKeyedSubscript("APP"); call("tree", [text]); run("app.js")
+            let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.beat() }; RunLoop.main.add(t, forMode: .common); timer = t
+        }
+        call("all", [])
+    }
+    func event(_ e: [Any]) { if booted { call("event", e) } }
+    func visible(_ v: Bool) {
+        guard booted else { return }; shown = v; call("seen", [v])
+        if wantGps { if v { gps.startUpdatingLocation() } else if !alive { gps.stopUpdatingLocation() } } // 달리지 않을 때는 배터리를 쓰지 않는다
+    }
+    private var alive: Bool { call("alive", [])?.toBool() ?? false }
+    @discardableResult private func call(_ f: String, _ a: [Any]) -> JSValue? { app?.invokeMethod(f, withArguments: a) }
+    private func text(_ name: String) -> String { Files.url(name).flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" }
+    private func run(_ f: String) { js.evaluateScript(text(f), withSourceURL: URL(string: f)) }
+    private func beat() {
+        if motion.isAccelerometerAvailable, !motion.isAccelerometerActive, call("wantsMotion", [])?.toBool() == true {
+            motion.accelerometerUpdateInterval = 0.02
+            motion.startAccelerometerUpdates(to: .main) { [weak self] d, _ in if let a = d?.acceleration { self?.call("motion", [a.x * 9.81, a.y * 9.81, a.z * 9.81]) } }
+        }
+        call("beat", []); beats += 1; if test { selfTest() }
+    }
+    private func bridge() {
+        let n = JSValue(newObjectIn: js)!, save = UserDefaults.standard, key = "friend.box"
+        func put(_ name: String, _ f: Any) { n.setObject(f, forKeyedSubscript: name as NSString) }
+        let post: @convention(block) (String) -> Void = { [weak self] s in self?.screen?.draw(s) }
+        let stored: @convention(block) () -> String = { (try? JSONSerialization.data(withJSONObject: save.dictionary(forKey: key) ?? [:])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
+        let store: @convention(block) (String, JSValue) -> Void = { k, v in var d = save.dictionary(forKey: key) ?? [:]; d[k] = v.isString ? v.toString() : nil; save.set(d, forKey: key) }
+        let read: @convention(block) (String) -> String = { [weak self] f in self?.text(f) ?? "" }
+        let gpsOn: @convention(block) (Bool) -> Void = { [weak self] on in self?.location(on) }
+        let share: @convention(block) (String, String) -> Void = { [weak self] t, u in self?.screen?.share(t, u) { ok in self?.call("shared", [ok]) } }
+        let audio: @convention(block) () -> Bool = { [weak self] in self?.sound.start() ?? false }
+        let voice: @convention(block) (String) -> Bool = { [weak self] v in self?.sound.voice(v) ?? false }
+        let spot: @convention(block) (Int32, Int32, Double, Double) -> Void = { k, i, a, l in fa_sound(k, i, Float(a), Float(l)) }
+        let say: @convention(block) (Int32, Double, Double, Double) -> Bool = { s, a, l, d in fa_say(s, Float(a), Float(l), Float(d)) != 0 }
+        let hush: @convention(block) () -> Void = { fa_hush() }
+        let talking: @convention(block) () -> Bool = { fa_talking() != 0 }
+        // 값이 여러 개라 배열로 받는다: gap cad effort on quiet firm one male alive
+        let set: @convention(block) () -> Void = { [weak self] in
+            let a = (JSContext.currentArguments() as? [JSValue]) ?? []; guard a.count == 9 else { return }; let b = { (i: Int) -> Int32 in a[i].toBool() ? 1 : 0 }
+            fa_set(Float(a[0].toDouble()), Float(a[1].toDouble()), Float(a[2].toDouble()), b(3), b(4), b(5), b(6), b(7)); self?.sound.keep(a[8].toBool())
+        }
+        let log: @convention(block) (String) -> Void = { [weak self] s in self?.log(s) }
+        put("post", post); put("stored", stored); put("store", store); put("read", read); put("gps", gpsOn); put("share", share); put("audio", audio); put("voice", voice)
+        put("spot", spot); put("say", say); put("hush", hush); put("talking", talking); put("sound", set); put("log", log); js.setObject(n, forKeyedSubscript: "N" as NSString)
+    }
+
+    // 위치
+    private func location(_ on: Bool) {
+        wantGps = on; if !on { gps.stopUpdatingLocation(); return }
+        if gps.authorizationStatus == .notDetermined { gps.requestWhenInUseAuthorization() } else { locationManagerDidChangeAuthorization(gps) }
+    }
+    func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        guard wantGps else { return }
+        switch m.authorizationStatus {
+        case .authorizedAlways, .authorizedWhenInUse: if m.accuracyAuthorization == .fullAccuracy { m.startUpdatingLocation() } else { refuse() }
+        case .denied, .restricted: refuse()
+        default: break
+        }
+    }
+    private func refuse() { DispatchQueue.main.async { self.call("noFix", [1]) } }
+    func locationManager(_ m: CLLocationManager, didUpdateLocations list: [CLLocation]) {
+        for l in list where l.horizontalAccuracy >= 0 && l.timestamp.timeIntervalSinceNow > -10 {
+            call("fix", [l.coordinate.latitude, l.coordinate.longitude, l.horizontalAccuracy, l.speed >= 0 ? l.speed : NSNull(), l.verticalAccuracy > 0 ? l.altitude : NSNull(), l.timestamp.timeIntervalSince1970 * 1000])
+        }
+    }
+    func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { log("위치 \(e.localizedDescription)") }
+
+    // 시험할 때만 기록을 남긴다
+    private func log(_ s: String) {
+        guard test else { NSLog("%@", s); return }
+        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("log.txt"), d = Data("\(Int(Date().timeIntervalSince(t0)))초 \(s)\n".utf8)
+        if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(d); try? h.close() } else { try? d.write(to: u) }
+    }
+    private func selfTest() {
+        let click = "nodesClick(document.getElementById('start'))"
+        if beats == 20 { js.evaluateScript("var nodesClick=e=>APP.event(e.i,'click',null,null)"); js.evaluateScript(click) }
+        if beats > 60, beats % 40 == 0, !alive, beats < 1200 { js.evaluateScript(click) }
+        if beats % 100 == 0 {
+            let v = js.evaluateScript("['where','say','msg'].map(i=>document.getElementById(i).textContent).join(' | ')+' | '+document.getElementById('nums').innerHTML.replace(/<[^>]*>/g,' ')")?.toString() ?? ""
+            log("\(shown ? "화면켜짐" : "화면꺼짐") 소리 \(sound.state) 높이 \(String(format: "%.3f", sound.peak())) | \(v)")
+        }
+    }
+}
