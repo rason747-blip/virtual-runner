@@ -17,19 +17,29 @@ button[aria-pressed=true]{background:#fbeee8;color:#22110c}button.go{background:
 #nums{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px}#nums div{color:#dfeaf0;font-size:16px;line-height:1.2}#nums b{display:block;color:#fff;font-size:clamp(32px,10vw,50px);line-height:1.1;font-variant-numeric:tabular-nums}
 #mid{align-self:center;text-align:center}#where{font-size:52px;font-weight:700;line-height:1.1;margin:0;color:#ffe14d}#say{font-size:22px;min-height:2.8em;margin:14px 0 0}#msg{margin:0;color:#ff8a68;font-size:16px;min-height:1.5em}
 #lock{position:fixed;inset:0;background:#000;display:grid;place-content:center;text-align:center;color:#8d7a72;gap:16px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#bleT{white-space:pre-line}#any{width:100%;margin-bottom:12px}details{padding:0 0 14px;font-size:15px}summary{padding:12px 0;font-weight:700;cursor:pointer}dl{margin:0}dt{font-weight:700}dd{margin:0 0 10px;color:#d3b3a7}
 </style></head><body>
 <section id="setup"><h1>같이 뛰는 친구</h1>
 <h2>친구의 1km 페이스</h2><div class="set"><button data-g="5" aria-label="5초 느리게">−</button><output id="goal"></output><button data-g="-5" aria-label="5초 빠르게">+</button></div>
 <h2>오늘 거리</h2><div class="set"><button data-m="-1" aria-label="1km 줄이기">−</button><output id="len"></output><button data-m="1" aria-label="1km 늘리기">+</button></div>
 <h2>이 심박수를 넘으면 쉬어 가기</h2><div class="set"><button data-b="-5" aria-label="5 낮추기">−</button><output id="max"></output><button data-b="5" aria-label="5 높이기">+</button></div>
-<h2>시계에서 고른 활동</h2><div class="row" data-k="mode"><button data-v="run">러닝</button><button data-v="virtual">가상 달리기</button></div>
+<h2>페이스를 재는 방법</h2><div class="row" data-k="mode"><button data-v="run">휴대폰 위치</button><button data-v="virtual">시계나 센서</button></div>
 <p class="dim" id="modeT" style="margin:-8px 0 18px"></p>
-<div class="line"><div><h2>피닉스</h2><p id="bleT">시계에서 활동을 준비한 뒤 연결하세요.</p></div><button id="ble">연결</button></div>
-<div class="line"><div><h2>아이폰 위치</h2><p id="gpsT">거리와 페이스를 잽니다.</p></div><button id="gps">켜기</button></div>
-<div class="line"><div><h2>아이폰 케이던스</h2><p id="motT">친구가 내 발걸음 빠르기에 맞춰 뜁니다.</p></div><button id="mot">켜기</button></div>
+<div class="line"><div><h2>시계나 심박계</h2><p id="bleT">없어도 달릴 수 있습니다.</p></div><button id="ble">연결</button></div>
+<button id="any" hidden>모든 블루투스 기기에서 찾기</button>
+<details><summary>내 시계는 어떻게 연결하나요?</summary><dl>
+<dt>가민</dt><dd>손목 심박계 설정에서 심박수 방송을 켭니다. 페이스까지 보내려면 가상 달리기 활동을 고릅니다.</dd>
+<dt>코로스</dt><dd>심박수 방송을 켭니다. 한 번에 한 기기에만 연결됩니다.</dd>
+<dt>폴라</dt><dd>심박 센서 모드를 켭니다.</dd>
+<dt>애플워치</dt><dd>심박수 방송 기능이 없어, HeartCast처럼 심박수를 블루투스로 보내 주는 앱이 따로 필요합니다.</dd>
+<dt>갤럭시워치</dt><dd>기본 방송 기능을 확인하지 못했습니다. 심박수를 블루투스로 보내 주는 워치 앱이 필요할 수 있습니다.</dd>
+<dt>심박 벨트, 발 센서</dt><dd>블루투스 제품이면 착용한 뒤 바로 연결합니다.</dd>
+<dt>그 밖의 시계</dt><dd>설정에 심박수 방송이나 공유 메뉴가 있으면 켜고 연결해 보세요.</dd></dl></details>
+<div class="line"><div><h2>휴대폰 위치</h2><p id="gpsT">거리와 페이스를 잽니다.</p></div><button id="gps">켜기</button></div>
+<div class="line"><div><h2>휴대폰 케이던스</h2><p id="motT">친구가 내 발걸음 빠르기에 맞춰 뜁니다.</p></div><button id="mot">켜기</button></div>
 <h2 style="margin-top:20px">친구 목소리</h2><div class="row" data-k="voice"><button data-v="f">여성</button><button data-v="m">남성</button></div>
 <h2>이어폰</h2><div class="row" data-k="ear"><button data-v="both">양쪽</button><button data-v="one">한쪽만</button></div>
-<div class="acts"><button class="go" id="start" disabled>위치나 피닉스를 먼저 연결하세요</button><button id="demo">제자리에서 미리 듣기</button></div>
+<div class="acts"><button class="go" id="start" disabled>휴대폰 위치를 켜 주세요</button><button id="demo">제자리에서 미리 듣기</button></div>
 <p class="dim">화면이 꺼지면 측정과 소리가 멈춥니다. 주머니에 넣을 때는 달리기 화면의 터치 잠금을 쓰세요. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(MentalSanityOff, Kuroseishin, UncleSigmund)입니다.</p></section>
 <section id="run" hidden><div id="nums"></div><div id="mid"><p id="where"></p><p id="say" role="status"></p><p id="msg"></p></div>
 <div class="acts" style="margin:0"><button id="lockB">터치 잠금</button><div class="row" style="margin:0"><button id="pause">일시정지</button><button id="end">종료</button></div></div></section>

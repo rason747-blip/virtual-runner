@@ -5,14 +5,16 @@ const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math
 const S = { goal: 330, len: 5, max: 165, mode: 'run', voice: 'f', ear: 'both' };
 try { Object.assign(S, JSON.parse(localStorage.getItem('friend') || '{}')); } catch {}
 let tr = null, fr = null, tk = null, cad = null, fix = null, gpsId = null, demo = false, demoV = 0, lock = null, prev = 0, gap = 0, endAsk = 0, beats = 0, beatN = 0;
-const watch = { beat: null, beatAt: 0, speed: null, cadence: null, total: null, runAt: 0, name: '' }; // 피닉스가 보낸 마지막 값
+const watch = { beat: null, beatAt: 0, speed: null, cadence: null, total: null, runAt: 0 }; // 시계나 센서가 보낸 마지막 값
+const links = []; // 연결한 기기들. 시계와 심박 벨트처럼 여러 대를 함께 쓸 수 있다
 const beatNow = t => watch.beat !== null && t - watch.beatAt < 8000 ? watch.beat : null, watchRuns = t => S.mode === 'virtual' && watch.speed !== null && t - watch.runAt < 6000;
 
 function ui() {
   $('goal').textContent = pace(S.goal); $('len').textContent = S.len ? S.len + ' km' : '자유'; $('max').textContent = S.max;
   document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', S[b.parentNode.dataset.k] === b.dataset.v));
-  $('modeT').textContent = S.mode === 'run' ? '심박수는 시계에서, 거리와 페이스는 아이폰 위치로 받습니다. 시계 기록은 평소처럼 남습니다.' : '페이스, 심박수, 케이던스를 모두 시계에서 받습니다. 시계에 달린 경로가 남지 않을 수 있습니다.';
-  const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); $('start').disabled = !ok; $('start').textContent = ok ? '같이 달리기' : S.mode === 'run' ? '아이폰 위치를 켜 주세요' : '피닉스를 연결해 주세요';
+  const paced = links.some(l => l.run);
+  $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계가 없어도 됩니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
+  const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); $('start').disabled = !ok; $('start').textContent = ok ? '같이 달리기' : S.mode === 'run' ? '휴대폰 위치를 켜 주세요' : paced ? '페이스 신호를 기다리는 중' : '페이스를 보내는 기기를 연결해 주세요';
   snd.goal = S.goal; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
 }
 $('setup').addEventListener('click', e => {
@@ -21,31 +23,40 @@ $('setup').addEventListener('click', e => {
   if (k) S[k] = d.v; if (d.g || d.m || d.b || k) ui();
 });
 
-// 피닉스: 심박수(0x180D)와 러닝 센서(0x1814). 둘은 따로 있어도 되고 하나만 있어도 된다
-$('ble').onclick = async () => {
-  if (!navigator.bluetooth) { $('bleT').textContent = '이 브라우저는 블루투스를 지원하지 않습니다. 아이폰에서는 Bluefy 앱으로 열어 주세요.'; return; }
-  try {
-    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }, { services: ['running_speed_and_cadence'] }], optionalServices: ['heart_rate', 'running_speed_and_cadence'] });
-    watch.name = dev.name || '시계'; $('bleT').textContent = '연결하는 중입니다.';
-    const listen = async (g, s, c, f) => { try { const ch = await (await g.getPrimaryService(s)).getCharacteristic(c); ch.addEventListener('characteristicvaluechanged', e => f(e.target.value)); await ch.startNotifications(); return true; } catch { return false; } };
-    const join = async () => {
-      const g = await dev.gatt.connect();
-      const a = await listen(g, 'heart_rate', 'heart_rate_measurement', v => { const b = parseHeartRate(v); if (b > 0) { watch.beat = b; watch.beatAt = Date.now(); } });
-      const b = await listen(g, 'running_speed_and_cadence', 'rsc_measurement', v => { const r = parseRunning(v), t = Date.now(); Object.assign(watch, r, { runAt: t }); if (tr && !demo && S.mode === 'virtual') tr.watch(r.speed, r.total, t); });
-      if (!a && !b) throw Error('none'); $('ble').textContent = '연결됨'; $('bleT').textContent = `${watch.name}: ${[a && '심박수', b && '페이스와 케이던스'].filter(Boolean).join(', ')} 받는 중`; ui();
-    };
-    let retry = 0; const again = () => join().then(() => retry = 0).catch(() => { if (++retry < 60) setTimeout(again, 5000); });
-    dev.addEventListener('gattserverdisconnected', () => { $('ble').textContent = '연결'; $('bleT').textContent = '연결이 끊겨 다시 잇는 중입니다.'; setTimeout(again, 1500); });
-    await join();
-  } catch { $('bleT').textContent = '연결하지 못했습니다. 시계에서 심박수 방송이나 가상 달리기가 켜져 있는지 확인해 주세요.'; }
-};
+// 심박수(0x180D)와 러닝 센서(0x1814)는 블루투스 표준이라 제조사와 상관없이 같은 방법으로 받는다
+const BLE = ['heart_rate', 'running_speed_and_cadence'];
+function linkUi(note) {
+  $('ble').textContent = links.length ? '더 연결' : '연결';
+  $('bleT').textContent = [...links.map(l => `${l.name}: ${l.state}`), note].filter(Boolean).join('\n') || '없어도 달릴 수 있습니다.'; ui();
+}
+// 같은 값을 두 기기가 보내면 먼저 보내던 기기를 쓰고, 그 기기가 조용해지면 다른 기기로 넘어간다
+const owns = (key, l, at, t) => { if (watch[key] !== l && t - at < 6000) return false; if (watch[key] !== l) watch.total = null; watch[key] = l; return true; };
+async function connect(all) {
+  if (!navigator.bluetooth) { linkUi(/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? '이 브라우저는 블루투스를 지원하지 않습니다. 아이폰에서는 Bluefy 앱으로 열어 주세요.' : '이 브라우저는 블루투스를 지원하지 않습니다. 크롬으로 열어 주세요.'); return; }
+  let dev; try { dev = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: BLE } : { filters: BLE.map(x => ({ services: [x] })), optionalServices: BLE }); }
+  catch { $('any').hidden = false; linkUi('기기를 고르지 않았습니다. 목록에 없으면 심박수 방송이 켜져 있는지 보고, 아래 버튼으로 찾아 보세요.'); return; }
+  if (links.some(l => l.dev === dev)) { linkUi('이미 연결한 기기입니다.'); return; }
+  const l = { dev, name: dev.name || '이름 없는 기기', state: '연결하는 중', run: false }; let live = true, retry = 0; links.push(l); linkUi();
+  const listen = async (g, s, c, f) => { try { const ch = await (await g.getPrimaryService(s)).getCharacteristic(c); ch.addEventListener('characteristicvaluechanged', e => f(e.target.value)); await ch.startNotifications(); return true; } catch { return false; } };
+  const join = async () => {
+    const g = await dev.gatt.connect();
+    const a = await listen(g, 'heart_rate', 'heart_rate_measurement', v => { const b = parseHeartRate(v), t = Date.now(); if (b > 0 && owns('beatBy', l, watch.beatAt, t)) { watch.beat = b; watch.beatAt = t; } });
+    const b = await listen(g, 'running_speed_and_cadence', 'rsc_measurement', v => { const t = Date.now(); if (!owns('runBy', l, watch.runAt, t)) return; const r = parseRunning(v); Object.assign(watch, r, { runAt: t }); if (tr && !demo && S.mode === 'virtual') tr.watch(r.speed, r.total, t); });
+    if (!a && !b) throw Error('none'); l.run = b; l.state = [a && '심박수', b && '페이스와 케이던스'].filter(Boolean).join(', ') + ' 받는 중'; linkUi();
+  };
+  const again = () => join().then(() => retry = 0).catch(() => { if (++retry < 60) setTimeout(again, 5000); else { l.state = '연결 끊김'; linkUi(); } });
+  dev.addEventListener('gattserverdisconnected', () => { if (!live) return; l.state = '다시 잇는 중'; linkUi(); setTimeout(again, 1500); });
+  try { await join(); $('any').hidden = true; }
+  catch (e) { live = false; links.splice(links.indexOf(l), 1); try { dev.gatt.disconnect(); } catch {} $('any').hidden = false; linkUi(e.message === 'none' ? `${l.name}에서는 심박수나 페이스를 받을 수 없습니다. 시계라면 심박수 방송을 켜고 다시 연결해 주세요.` : `${l.name}에 연결하지 못했습니다. 다른 앱이 쓰고 있지 않은지 확인하고 다시 눌러 주세요.`); }
+}
+$('ble').onclick = () => connect(false); $('any').onclick = () => connect(true);
 $('gps').onclick = () => {
   if (gpsId !== null) return; if (!navigator.geolocation) { $('gpsT').textContent = '이 브라우저는 위치를 지원하지 않습니다.'; return; }
   $('gpsT').textContent = '위치를 찾는 중입니다.';
   gpsId = navigator.geolocation.watchPosition(p => {
     const c = p.coords; fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed ?? null, alt: c.altitude ?? null, t: p.timestamp };
     if (tr && !demo && !watchRuns(Date.now())) tr.fix(fix); $('gps').textContent = '켜짐'; $('gpsT').textContent = `오차 약 ${Math.round(c.accuracy)} m`; if (!tr) ui();
-  }, e => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsId); gpsId = null; $('gpsT').textContent = '위치 사용이 거부됐습니다. 아이폰 설정에서 이 브라우저의 위치를 허용해 주세요.'; } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }, e => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsId); gpsId = null; $('gpsT').textContent = '위치 사용이 거부됐습니다. 휴대폰 설정에서 이 브라우저의 위치를 허용해 주세요.'; } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 };
 $('mot').onclick = async () => {
   if (cad) return; try {
@@ -69,7 +80,7 @@ $('start').onclick = () => begin(false); $('demo').onclick = () => begin(true);
 function tick() {
   if (!tr) return; const t = Date.now(), dt = Math.min(5, (t - prev) / 1000); prev = t; const going = tr.since !== null, el = tr.elapsed(t);
   if (demo && going) { demoV = 1000 / S.goal * (1 + .3 * Math.sin(el / 9 - 1.2)); if (!tr.last || t - tr.last.t >= 990) tr.watch(demoV, null, t); }
-  const beat = demo ? Math.round(150 + 18 * Math.sin(el / 20)) : beatNow(t), c = demo ? 172 : watchRuns(t) ? watch.cadence : cad?.value(t) ?? null, mine = tr.distance(t);
+  const beat = demo ? Math.round(150 + 18 * Math.sin(el / 20)) : beatNow(t), c = demo ? 172 : watch.cadence > 0 && t - watch.runAt < 6000 ? watch.cadence : cad?.value(t) ?? null, mine = tr.distance(t);
   if (going) {
     const g = fr.step(dt, mine); gap += (g - gap) * (1 - Math.exp(-dt * .9)); snd.gap = gap; if (beat) { beats += beat; beatN++; }
     snd.cad = c >= 140 && c <= 210 ? c + 2 : 172; snd.effort = Math.max(0, Math.min(1, -gap / 8));
