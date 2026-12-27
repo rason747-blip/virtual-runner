@@ -2,9 +2,9 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, max: 165, mode: 'run', voice: 'f', ear: 'both' };
+const S = { goal: 330, len: 5, max: 165, mode: 'run', lead: 'soft', voice: 'f', ear: 'both' };
 try { Object.assign(S, JSON.parse(localStorage.getItem('friend') || '{}')); } catch {}
-let tr = null, fr = null, tk = null, cad = null, fix = null, gpsId = null, demo = false, demoV = 0, lock = null, prev = 0, gap = 0, endAsk = 0, beats = 0, beatN = 0;
+let tr = null, bud = null, cad = null, fix = null, gpsId = null, demo = false, demoV = 0, lock = null, prev = 0, gap = 0, endAsk = 0, beats = 0, beatN = 0;
 const watch = { beat: null, beatAt: 0, speed: null, cadence: null, total: null, runAt: 0, state: null, more: null }; // 시계나 센서가 보낸 마지막 값
 const links = []; // 연결한 기기들. 시계와 심박 벨트처럼 여러 대를 함께 쓸 수 있다
 const holdOf = l => l?.cloud ? 15000 : 6000; // 인터넷을 거치는 시계 앱은 늦게 올 수 있어 더 기다린다
@@ -15,6 +15,7 @@ function ui() {
   document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', S[b.parentNode.dataset.k] === b.dataset.v));
   const paced = links.some(l => l.run);
   $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계가 없어도 됩니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
+  $('leadT').textContent = S.lead === 'soft' ? '많이 뒤처지면 친구가 돌아와 이끌어 줍니다. 그래도 힘들면 말로 알리고 목표를 조금 낮춥니다.' : '친구가 목표 페이스를 끝까지 그대로 지킵니다.';
   const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); $('start').disabled = !ok; $('start').textContent = ok ? '같이 달리기' : S.mode === 'run' ? '휴대폰 위치를 켜 주세요' : paced ? '페이스 신호를 기다리는 중' : '페이스를 보내는 기기를 연결해 주세요';
   snd.goal = S.goal; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
 }
@@ -101,27 +102,26 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && tr
 const show = id => ['setup', 'run', 'done'].forEach(s => $(s).hidden = s !== id);
 async function begin(isDemo) {
   const b = $(isDemo ? 'demo' : 'start'), old = b.textContent; b.textContent = '소리 준비 중'; b.disabled = true;
-  try { await snd.open(); } catch { snd.ac = null; b.textContent = '소리를 받지 못했습니다. 다시 누르세요'; b.disabled = false; return; }
-  b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); fr = new Friend(S.goal); fr.d = 2; tk = new Talker(S.max, S.len * 1000); prev = t; gap = 2; beats = beatN = 0; auto = ran = false;
+  try { await snd.open(); } catch { b.textContent = '소리를 받지 못했습니다. 다시 누르세요'; b.disabled = false; return; }
+  b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); bud = new Buddy({ goal: S.goal, soft: S.lead === 'soft', maxBeat: S.max, metres: S.len * 1000 }); snd.strict = S.lead !== 'soft'; snd.bags = {}; prev = t; gap = 2; beats = beatN = 0; auto = ran = false;
   if (!demo && !watchRuns(t) && fix && t - fix.t < 3000) tr.fix({ ...fix, t });
   $('say').textContent = ''; $('pause').textContent = '일시정지'; show('run'); snd.run(true); awake(); tick();
 }
 $('start').onclick = () => begin(false); $('demo').onclick = () => begin(true);
 
 function tick() {
-  if (!tr) return; follow(Date.now()); if (!tr) return; const t = Date.now(), dt = Math.min(5, (t - prev) / 1000); prev = t; const going = tr.since !== null, el = tr.elapsed(t);
+  if (!tr) return; follow(Date.now()); if (!tr) return; const t = Date.now(), dt = Math.max(0, (t - prev) / 1000); prev = t; const going = tr.since !== null, el = tr.elapsed(t);
   if (demo && going) { demoV = 1000 / S.goal * (1 + .3 * Math.sin(el / 9 - 1.2)); if (!tr.last || t - tr.last.t >= 990) tr.watch(demoV, null, t); }
-  const beat = demo ? Math.round(150 + 18 * Math.sin(el / 20)) : beatNow(t), c = demo ? 172 : watch.cadence > 0 && t - watch.runAt < holdOf(watch.runBy) ? watch.cadence : cad?.value(t) ?? null, mine = tr.distance(t);
+  const fr = bud.friend, beat = demo ? Math.round(150 + 18 * Math.sin(el / 20)) : beatNow(t), c = demo ? 172 : watch.cadence > 0 && t - watch.runAt < holdOf(watch.runBy) ? watch.cadence : cad?.value(t) ?? null, mine = tr.distance(t);
   if (going) {
-    const g = fr.step(dt, mine); gap += (g - gap) * (1 - Math.exp(-dt * .9)); snd.gap = gap; if (beat) { beats += beat; beatN++; }
-    snd.cad = c >= 140 && c <= 210 ? c + 2 : 172; snd.effort = Math.max(0, Math.min(1, -gap / 8));
-    const k = tk.next(el, { gap, beat, speed: tr.speed, goalSpeed: 1000 / S.goal, metres: mine });
-    if (k) { if (k === 'heart' || k === 'tough') fr.ease = 60; $('say').textContent = snd.say(k); }
+    const live = !!tr.last && t - tr.last.t < (watchRuns(t) ? 5000 : 4000), up = watchRuns(t) && !demo ? watch.more?.u : tr.alt;
+    const k = bud.tick(el, dt, { mine, speed: tr.speed, live, beat, cadence: c, height: up ?? null }); gap = snd.gap = bud.gap; if (bud.beat) { beats += bud.beat; beatN++; }
+    snd.cad = bud.cad; snd.effort = Math.max(0, Math.min(1, -gap / 8)); if (k) $('say').textContent = snd.say(k.say, k.pace);
   }
   const w = watchRuns(t) && !demo ? watch.more : null, more = w ? [['상승 m', w.u], ['파워 W', w.w], ['칼로리', w.k]].filter(x => x[1] != null).map(x => [x[0], Math.round(x[1])]) : [];
   $('nums').innerHTML = [['페이스', pace(tr.pace())], ['심박수', beat ?? '-'], ['거리 km', (mine / 1000).toFixed(2)], ['시간', clock(el)], ['평균 페이스', pace(tr.average(t))], ['케이던스', c || '-'], ...more].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join('');
   const a = Math.abs(gap); $('where').textContent = a < 1.5 ? '바로 옆' : (gap > 0 ? '앞 ' : '뒤 ') + Math.round(a) + ' m';
-  $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? '멈춤' : demo ? '미리 듣기' : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : '';
+  $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? '멈춤' : demo ? '미리 듣기' : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : bud.mode === 'stop' ? '잠깐 멈춤' : bud.mode === 'walk' ? '같이 걷는 중' : fr.goal !== fr.base ? `지금 목표 ${pace(fr.goal)}` : '';
 }
 setInterval(tick, 250);
 $('pause').onclick = () => { const t = Date.now(); if (auto) return; if (tr.since === null) { tr.start(t); snd.run(true); $('pause').textContent = '일시정지'; } else { tr.pause(t); snd.run(false); $('pause').textContent = '계속 달리기'; } };
@@ -132,7 +132,7 @@ $('end').onclick = () => {
 function finish() {
   const t = Date.now(); if (tr.since !== null) tr.pause(t); snd.run(false); const d = tr.distance(t), s = tr.elapsed(t);
   $('res').textContent = d < 50 ? '기록할 만큼 달리지 않았습니다.' : gap > 1.5 ? `친구가 ${Math.round(gap)} m 앞에서 끝났습니다.` : gap < -1.5 ? `친구보다 ${Math.round(-gap)} m 앞서 끝냈습니다.` : '친구와 나란히 끝냈습니다.';
-  $('sum').innerHTML = [['거리', (d / 1000).toFixed(2) + ' km'], ['시간', clock(s)], ['평균 페이스', pace(tr.average(t))], ['평균 심박수', beatN ? Math.round(beats / beatN) : '-']].map(r => `<div class="line"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  $('sum').innerHTML = [['거리', (d / 1000).toFixed(2) + ' km'], ['시간', clock(s)], ['평균 페이스', pace(tr.average(t))], ['평균 심박수', beatN ? Math.round(beats / beatN) : '-'], ['목표 페이스', bud.friend.goal !== bud.friend.base ? `${pace(bud.friend.base)} → ${pace(bud.friend.goal)}` : pace(bud.friend.base)]].map(r => `<div class="line"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
   tr = null; demo = false; lock?.release?.().catch(() => {}); show('done');
 }
 $('home').onclick = () => { show('setup'); ui(); };

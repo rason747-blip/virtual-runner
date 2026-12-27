@@ -23,6 +23,8 @@ button[aria-pressed=true]{background:#fbeee8;color:#22110c}button.go{background:
 <h2>친구의 1km 페이스</h2><div class="set"><button data-g="5" aria-label="5초 느리게">−</button><output id="goal"></output><button data-g="-5" aria-label="5초 빠르게">+</button></div>
 <h2>오늘 거리</h2><div class="set"><button data-m="-1" aria-label="1km 줄이기">−</button><output id="len"></output><button data-m="1" aria-label="1km 늘리기">+</button></div>
 <h2>이 심박수를 넘으면 쉬어 가기</h2><div class="set"><button data-b="-5" aria-label="5 낮추기">−</button><output id="max"></output><button data-b="5" aria-label="5 높이기">+</button></div>
+<h2>많이 뒤처지면</h2><div class="row" data-k="lead"><button data-v="soft">같이 가기</button><button data-v="hard">봐주지 않기</button></div>
+<p class="dim" id="leadT" style="margin:-8px 0 18px"></p>
 <h2>페이스를 재는 방법</h2><div class="row" data-k="mode"><button data-v="run">휴대폰 위치</button><button data-v="virtual">시계나 센서</button></div>
 <p class="dim" id="modeT" style="margin:-8px 0 18px"></p>
 <div class="line"><div><h2>시계나 심박계</h2><p id="bleT">없어도 달릴 수 있습니다.</p></div><button id="ble">연결</button></div>
@@ -47,4 +49,4 @@ button[aria-pressed=true]{background:#fbeee8;color:#22110c}button.go{background:
 <div class="acts" style="margin:0"><button id="lockB">터치 잠금</button><div class="row" style="margin:0"><button id="pause">일시정지</button><button id="end">종료</button></div></div></section>
 <section id="done" hidden><h1>달리기 완료</h1><p id="res" style="font-size:22px"></p><div id="sum"></div><div class="acts"><button class="go" id="home">처음으로</button></div></section>
 <div id="lock" hidden><b style="font-size:24px">터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js"></script><script src="sound.js"></script><script src="app.js"></script></body></html>
+<script src="tracker.js?v=5"></script><script src="buddy.js?v=5"></script><script src="sound.js?v=5"></script><script src="app.js?v=5"></script></body></html>
