@@ -4,6 +4,7 @@
 
 - `index.html`, `app.js`: 아이폰 브라우저에서 쓰는 앱
 - `tracker.js`: 거리, 페이스, 러너와의 차이 계산
+- `friend/`: 이어폰으로 듣는 '같이 뛰는 친구'. 가민 시계의 심박수(러닝)나 페이스·심박수·케이던스(가상 달리기)를 블루투스로 받는다. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(freesound.org의 MentalSanityOff, Kuroseishin, UncleSigmund)
 - `simulator/`: 안경을 썼을 때 보이는 화면 시안 (예시 값)
 - `test/`: 계산 시험. `node test/tracker.test.js`
 
