@@ -7,23 +7,29 @@
     mins: { from: 10, step: 5, n: 59, big: 4, name: v => v, read: () => +$('mins').textContent, less: '[data-n="-5"]', more: '[data-n="5"]' },
     max: { from: 100, step: 5, n: 23, big: 4, name: v => v, read: () => +$('max').textContent, less: '[data-b="-5"]', more: '[data-b="5"]' }
   };
+  // 눈금을 지날 때마다 톡. 앱에서는 아이폰 진동, 안드로이드 웹에서는 진동, 아이폰 웹은 진동을 막아 두어 점만 튄다
+  const app = window.webkit?.messageHandlers?.n, calm = matchMedia('(prefers-reduced-motion:reduce)');
+  const tap = (d, i) => {
+    const kind = i === 0 || i === d.k.n - 1 ? 2 : (i - (d.k.off || 0)) % d.k.big === 0 ? 1 : 0; if (app) app.postMessage(['tap', kind]); else navigator.vibrate?.([6, 12, 20][kind]);
+    if (!calm.matches) d.e.animate?.([{ transform: `scale(${[1.25, 1.55, 1.7][kind]})` }, { transform: 'scale(1)' }], { duration: 140, easing: 'ease-out', pseudoElement: '::before' });
+  };
   const all = [...document.querySelectorAll('.dial')].map(e => {
     const k = KIND[e.dataset.of], tape = document.createElement('div'), d = { e, k, at: -1, live: false, held: false, last: 0 }; tape.className = 'tape'; tape.style.width = `calc(50% + ${(k.n - 1) * GAP}px)`; e.setAttribute('aria-hidden', 'true');
     let h = ''; for (let i = 0; i < k.n; i++) { const b = (i - (k.off || 0)) % k.big === 0; h += `<i style="--i:${i}"${b ? ' class="b"' : ''}>${b ? k.name(k.from + i * k.step) : ''}</i>`; } tape.innerHTML = h; e.append(tape);
-    const hold = v => () => { d.held = v; d.last = Date.now(); if (v) d.live = true; };
+    const hold = v => () => { d.held = v; d.last = Date.now(); if (v) { d.live = true; e.classList.add('snap'); if (app) app.postMessage(['tap', -1]); } };
     for (const t of ['touchstart', 'pointerdown']) e.addEventListener(t, hold(true), { passive: true }); for (const t of ['touchend', 'touchcancel']) e.addEventListener(t, hold(false), { passive: true });
     e.addEventListener('wheel', () => { d.live = true; d.last = Date.now(); }, { passive: true });
     // 마우스로 끌기
     let x = null; e.addEventListener('pointerdown', v => { if (v.pointerType === 'mouse') { x = v.clientX + e.scrollLeft; e.setPointerCapture(v.pointerId); } }); e.addEventListener('pointermove', v => { if (x !== null) e.scrollLeft = x - v.clientX; }); for (const t of ['pointerup', 'pointercancel']) e.addEventListener(t, v => { if (v.pointerType === 'mouse') { x = null; hold(false)(); } });
     e.addEventListener('scroll', () => {
-      if (!d.live) return; d.last = Date.now(); const i = Math.max(0, Math.min(k.n - 1, Math.round(e.scrollLeft / GAP))); if (i === d.at) return;
+      if (!d.live) return; d.last = Date.now(); const i = Math.max(0, Math.min(k.n - 1, Math.round(e.scrollLeft / GAP))); if (i === d.at) return; tap(d, i);
       if (k.put) k.put(k.from + i * k.step); else for (let c = Math.abs(i - d.at); c--;) document.querySelector(i > d.at ? k.more : k.less).click(); d.at = i;
     }, { passive: true });
     return d;
   });
   const sync = () => { for (const d of all) {
     if (!d.e.clientWidth) { d.at = -1; continue; } const v = d.k.read(); if (!Number.isFinite(v)) continue; const t = Math.max(0, Math.min(d.k.n - 1, (v - d.k.from) / d.k.step));
-    if (d.live) { if (d.held || Date.now() - d.last < 140) continue; d.live = false; d.at = Math.round(t); if (d.k.put) $('len').dispatchEvent(new Event('change', { bubbles: true })); d.e.scrollTo({ left: d.at * GAP, behavior: 'smooth' }); d.last = Date.now(); continue; } // 손을 떼면 가까운 눈금에 멈춘다
+    if (d.live) { if (d.held || Date.now() - d.last < 140) continue; d.live = false; d.e.classList.remove('snap'); d.at = Math.round(t); if (d.k.put) $('len').dispatchEvent(new Event('change', { bubbles: true })); d.e.scrollTo({ left: d.at * GAP, behavior: 'smooth' }); d.last = Date.now(); continue; } // 손을 떼면 가까운 눈금에 멈춘다
     if (Date.now() - d.last < 400) continue; if (Math.abs(d.e.scrollLeft - t * GAP) > 1) d.e.scrollTo({ left: t * GAP, behavior: d.at < 0 ? 'auto' : 'smooth' }); d.at = Math.round(t);
   } };
   setInterval(sync, 100); sync();

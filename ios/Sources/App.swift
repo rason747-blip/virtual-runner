@@ -49,7 +49,12 @@ final class Screen: UIViewController, WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { load() } // 화면만 다시 그리고 달리기는 이어진다
     func got(_ body: Any) {
         guard let a = body as? [Any], a.count == 2, let k = a[0] as? String else { return }
-        if k == "tree", let t = a[1] as? String { ready = true; brain.tree(t) } else if k == "event", let e = a[1] as? [Any], e.count == 4 { brain.event(e) }
+        if k == "tap", let n = a[1] as? Int { tap(n) } else if k == "tree", let t = a[1] as? String { ready = true; brain.tree(t) } else if k == "event", let e = a[1] as? [Any], e.count == 4 { brain.event(e) }
+    }
+    // 줄자 눈금의 손 느낌: 작은 눈금은 딸깍, 큰 눈금은 톡, 양 끝은 단단하게
+    private let small = UISelectionFeedbackGenerator(), big = UIImpactFeedbackGenerator(style: .light), stop = UIImpactFeedbackGenerator(style: .rigid)
+    private func tap(_ n: Int) {
+        switch n { case 0: small.selectionChanged(); small.prepare(); case 1: big.impactOccurred(); big.prepare(); case 2: stop.impactOccurred(); default: small.prepare(); big.prepare(); stop.prepare() }
     }
     func draw(_ ops: String) { if ready { web.evaluateJavaScript("ops(\(ops))") } }
     func share(_ text: String, _ url: String, done: @escaping (Bool) -> Void) {
