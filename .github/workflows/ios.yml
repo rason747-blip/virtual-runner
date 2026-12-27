@@ -17,6 +17,7 @@ jobs:
     if: needs.need.outputs.go == 'yes'
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel, macos-26] } } # 맥 서버가 붐벼 여러 곳에 줄을 서고 먼저 된 것을 쓴다
     runs-on: ${{ matrix.os }}
+    continue-on-error: true # 맥 서버를 못 받을 때마다 실패 메일이 가지 않게 한다. 결과는 Releases의 ios-test에서 확인한다
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
