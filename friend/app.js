@@ -29,7 +29,7 @@ function ui() {
   $('withT').textContent = w === 'me' ? '지난번 기록 그대로 뜁니다.' : w === 'rv' ? `${rv.n || '친구'}의 기록 그대로 뜁니다.` : !me ? '1 km 넘게 달리면 지난번의 나와 뛸 수 있습니다.' : !rv ? '친한 친구는 기록 링크를 받으면 켜집니다.' : '고른 페이스로 함께 뜁니다.';
   const plan3 = feelPlan(runs(), S.feel, Date.now()); if (S.by === 'feel' && !plan3) { S.by = 'dist'; return ui(); } document.querySelector('[data-v=feel]').disabled = !plan3;
   $('distBox').hidden = S.by !== 'dist'; $('timeBox').hidden = S.by !== 'time'; $('feelBox').hidden = S.by !== 'feel';
-  $('byT').textContent = S.by === 'dist' ? plan3 ? '숫자를 누르면 직접 넣을 수 있습니다.' : '숫자를 누르면 직접 넣을 수 있습니다. 컨디션은 세 번쯤 달리면 켜집니다.' : S.by === 'free' ? '페이스만 맞춰 뛰고 1 km마다 거리를 알려 줍니다. 끝내고 싶을 때 종료하거나 "마지막 500 m"를 누르세요.' : S.by === 'time' ? '시간에 맞춰 마지막 500 m를 알려 줍니다.' : `${plan3.least} km만 뛰어도 성공, ${plan3.dare} km에 도전합니다. 최근 기록에 맞춘 거리입니다.`;
+  $('byT').textContent = S.by === 'dist' ? plan3 ? '숫자를 두 번 누르면 직접 넣을 수 있습니다.' : '숫자를 두 번 누르면 직접 넣을 수 있습니다. 컨디션은 세 번쯤 달리면 켜집니다.' : S.by === 'free' ? '페이스만 맞춰 뛰고 1 km마다 거리를 알려 줍니다. 끝내고 싶을 때 종료하거나 "마지막 500 m"를 누르세요.' : S.by === 'time' ? '시간에 맞춰 마지막 500 m를 알려 줍니다.' : `${plan3.least} km만 뛰어도 성공, ${plan3.dare} km에 도전합니다. 최근 기록에 맞춘 거리입니다.`;
   const y = tally(); $('duelT').textContent = S.duel === 'on' ? '10분 넘게 달리면 가끔 1분 승부를 걸고, 마지막 500 m는 결승선까지 겨룹니다. 심박수가 높거나 언덕, 밤에는 걸지 않습니다.' : '승부 없이 함께 뜁니다.'; $('tally').textContent = y.w + y.l ? `이번 달 ${y.w}승 ${y.l}패` : '';
   const paced = links.some(l => l.run);
   $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계가 없어도 됩니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
@@ -41,6 +41,12 @@ $('setup').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, k = b.parentNode.dataset.k;
   if (d.g) S.goal = Math.max(180, Math.min(600, S.goal + +d.g)); if (d.m) S.len = Math.max(.5, Math.min(100, Math.round((S.len + +d.m) * 100) / 100)); if (d.n) S.mins = Math.max(10, Math.min(300, S.mins + +d.n)); if (d.b) S.max = Math.max(100, Math.min(210, S.max + +d.b));
   if (k) S[k] = d.v; if (d.g || d.m || d.n || d.b || k) ui();
+});
+// 숫자를 두 번 눌러 직접 넣은 값. 페이스는 530, 5'30, 5:30 모두 5분 30초로 읽는다
+$('setup').addEventListener('change', e => {
+  const k = e.target.dataset.set; if (!k) return; const m = e.target.value.match(/\d+/g) || []; let v = +m[0];
+  if (k === 'goal') { let s = +(m[1] || 0); if (!m[1] && v >= 100) { s = v % 100; v = Math.floor(v / 100); } v = s < 60 ? v * 60 + s : NaN; }
+  const [lo, hi] = { goal: [180, 600], mins: [10, 300], max: [100, 210] }[k]; if (v > 0) S[k] = Math.max(lo, Math.min(hi, v)); ui();
 });
 // 거리 직접 입력. 쉼표로 쓴 소수점도 받는다
 const typed = () => { const v = parseFloat($('len').value.replace(',', '.')); if (Number.isFinite(v) && v > 0) S.len = Math.max(.5, Math.min(100, Math.round(v * 100) / 100)); wide(); };
