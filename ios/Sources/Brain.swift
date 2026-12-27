@@ -57,10 +57,10 @@ final class Brain: NSObject, CLLocationManagerDelegate {
         let say: @convention(block) (Int32, Double, Double, Double) -> Bool = { s, a, l, d in fa_say(s, Float(a), Float(l), Float(d)) != 0 }
         let hush: @convention(block) () -> Void = { fa_hush() }
         let talking: @convention(block) () -> Bool = { fa_talking() != 0 }
-        // 값이 여러 개라 배열로 받는다: gap cad effort on quiet firm one male alive
+        // 값이 여러 개라 배열로 받는다: gap cad effort on quiet firm one male alive heard
         let set: @convention(block) () -> Void = { [weak self] in
-            let a = (JSContext.currentArguments() as? [JSValue]) ?? []; guard a.count == 9 else { return }; let b = { (i: Int) -> Int32 in a[i].toBool() ? 1 : 0 }
-            fa_set(Float(a[0].toDouble()), Float(a[1].toDouble()), Float(a[2].toDouble()), b(3), b(4), b(5), b(6), b(7)); self?.sound.keep(a[8].toBool())
+            let a = (JSContext.currentArguments() as? [JSValue]) ?? []; guard a.count == 10 else { return }; let b = { (i: Int) -> Int32 in a[i].toBool() ? 1 : 0 }
+            fa_set(Float(a[0].toDouble()), Float(a[1].toDouble()), Float(a[2].toDouble()), b(3), b(4), b(5), b(6), b(7), Float(a[9].toDouble())); self?.sound.keep(a[8].toBool())
         }
         let log: @convention(block) (String) -> Void = { [weak self] s in self?.log(s) }
         put("post", unsafeBitCast(post, to: AnyObject.self)); put("stored", unsafeBitCast(stored, to: AnyObject.self)); put("store", unsafeBitCast(store, to: AnyObject.self)); put("read", unsafeBitCast(read, to: AnyObject.self)); put("gps", unsafeBitCast(gpsOn, to: AnyObject.self)); put("share", unsafeBitCast(share, to: AnyObject.self)); put("audio", unsafeBitCast(audio, to: AnyObject.self)); put("voice", unsafeBitCast(voice, to: AnyObject.self))

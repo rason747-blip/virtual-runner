@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head><body>
 <section id="setup">
 <header class="track">
@@ -31,7 +31,12 @@
 <div class="seg" data-k="duel" role="group" aria-label="승부"><button data-v="on">가끔 걸기</button><button data-v="off">안 하기</button></div>
 <p class="dim" id="duelT"></p>
 </div>
-<h2>쉬어 갈 심박수</h2><div class="step"><label><output id="max" class="num"></output><input class="num" data-set="max" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="심박수 직접 입력" hidden><b>bpm</b></label><div class="dial" data-of="max"></div><div class="ends"><button data-b="-5" aria-label="5 낮추기">낮게</button><button data-b="5" aria-label="5 높이기">높게</button></div></div><p class="dim">이보다 높으면 친구가 속도를 늦춥니다.</p>
+<h2>심박수</h2>
+<div class="seg" data-k="hr" role="group" aria-label="심박수"><button data-v="on">반영하기</button><button data-v="off">무시하기</button></div>
+<p class="dim" id="hrT"></p>
+<div id="hrBox">
+<h2>내 최대 심박수</h2><div class="step"><label><output id="max" class="num"></output><input class="num" data-set="max" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="최대 심박수 직접 입력" hidden><b>bpm</b></label><div class="dial" data-of="max"></div><div class="ends"><button data-b="-5" aria-label="5 낮추기">낮게</button><button data-b="5" aria-label="5 높이기">높게</button></div></div><p class="dim" id="topT"></p>
+</div>
 
 <details class="more" id="gear"><summary>시계와 기기 연결</summary>
 <h2>페이스를 재는 방법</h2><div class="seg" data-k="mode" role="group" aria-label="페이스를 재는 방법"><button data-v="run">휴대폰 위치</button><button data-v="virtual">시계나 센서</button></div>
@@ -74,4 +79,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=13"></script><script src="game.js?v=13"></script><script src="buddy.js?v=13"></script><script src="sound.js?v=13"></script><script src="app.js?v=13"></script><script src="dial.js?v=13"></script></body></html>
+<script src="tracker.js?v=14"></script><script src="game.js?v=14"></script><script src="buddy.js?v=14"></script><script src="sound.js?v=14"></script><script src="app.js?v=14"></script><script src="dial.js?v=14"></script></body></html>

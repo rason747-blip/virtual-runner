@@ -1,8 +1,8 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '7'; // 파일을 바꾸면 올린다
+const VER = '8'; // 파일을 바꾸면 올린다
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
 class FriendSound {
-  constructor() { this.gap = 3; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 172; this.effort = 0; this.foot = 0; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; this.files = {}; this.buf = {}; this.quiet = false; this.firm = false; }
+  constructor() { this.gap = 3; this.heard = null; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 180; this.effort = 0; this.foot = 0; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; this.files = {}; this.buf = {}; this.quiet = false; this.firm = false; }
   // 반대쪽 귀만 줄인다. 두 귀 소리를 섞지 않아야 귀에 닿는 시간 차이(바이노럴)가 산다. v: -1 왼쪽 ~ 1 오른쪽
   ears() {
     const ac = this.ac, s = ac.createChannelSplitter(2), m = ac.createChannelMerger(2), l = ac.createGain(), r = ac.createGain();
@@ -33,11 +33,11 @@ class FriendSound {
   }
   run(on) { this.on = on; if (this.ac) { this.nextStep = this.ac.currentTime + .1; this.bus.gain.setTargetAtTime(on ? this.quiet ? .7 : 1 : 0, this.ac.currentTime, .15); if (!on) this.hush(); } }
   place() {
-    const a = Math.abs(this.gap), t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), z = -this.gap, x = this.side * (1.1 + Math.min(2, a * .2)); // 멀어져도 옆 방향이 남게 조금 벌린다
+    const a = Math.abs(this.gap), h = this.heard ?? a, t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), z = -this.gap, x = this.side * (1.1 + Math.min(2, a * .2)); // 멀어져도 옆 방향이 남게 조금 벌린다
     const back = Math.max(0, Math.min(1, (z - .2) / 1.5)), front = Math.max(0, Math.min(1, -z / 2)); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
     for (const [p, y] of [[this.pan, -.8], [this.headPan, 0]]) if (p.positionX) { set(p.positionX, x); set(p.positionY, y); set(p.positionZ, z); } else p.setPosition(x, y, z);
     this.lean.set(this.side * .6 / (1 + a / 5), t); this.headLean.set(this.side * .5 / (1 + a / 6), t); set(this.tone.gain, 2 * front - 9 * back); set(this.dull.gain, 2 * front - 8 * back);
-    set(this.low.frequency, Math.max(1100, 12000 / (1 + a / 5))); set(this.breath.gain, this.gap < 1.5 ? 1.2 / (1 + Math.max(0, a - .5) / 3.5) : 0); set(this.talk.gain, (this.quiet ? .8 : 1.15) / (1 + Math.min(a, 40) / 28));
+    set(this.low.frequency, Math.max(1100, 12000 / (1 + h / 5))); set(this.breath.gain, this.gap < 1.5 ? 1.2 / (1 + Math.max(0, a - .5) / 3.5) : 0); set(this.talk.gain, (this.quiet ? .8 : 1.15) / (1 + Math.min(a, 40) / 28));
   }
   clip(buf, [at, len], t, gain, rate, dest) { const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(dest); s.start(t, at, len); return s; }
   one(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -45,7 +45,7 @@ class FriendSound {
     const ac = this.ac, now = ac.currentTime; if (this.on && ac.state !== 'running' && Date.now() - (this.tried || 0) > 2000) { this.tried = Date.now(); ac.resume().catch(() => {}); } // 전화가 끝나면 소리를 되살린다
     this.place(); if (!this.on || !this.ready) return; if (this.nextStep < now - .3) this.nextStep = now + .05;
     while (this.nextStep < now + .16) {
-      const t = this.nextStep, still = !this.cad, l = (this.firm ? c4(this.foot) : .85 + Math.random() * .3) / Math.pow(1 + Math.abs(this.gap) / 5, 1.15), left = this.foot % 2, c = this.foot % 4, iv = still ? .85 : 60 / this.cad;
+      const t = this.nextStep, still = !this.cad, l = (this.firm ? c4(this.foot) : .85 + Math.random() * .3) / Math.pow(1 + (this.heard ?? Math.abs(this.gap)) / 5, 1.15), left = this.foot % 2, c = this.foot % 4, iv = still ? .85 : 60 / this.cad;
       if (!still) { // 멈춰 서 있을 때는 숨소리만 낸다
       const o = ac.createOscillator(), g = ac.createGain();
       o.frequency.setValueAtTime(left ? 118 : 106, t); o.frequency.exponentialRampToValueAtTime(46, t + .08); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5 * l, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .1); o.connect(g); g.connect(this.low); o.start(t); o.stop(t + .12);

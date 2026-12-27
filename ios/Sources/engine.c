@@ -20,10 +20,10 @@ static struct { int points, taps; float scale; const float *ir; } H;  // ir[방�
 static mp3dec_ex_t dec[FA_SLOTS]; static int ready[FA_SLOTS];
 static float *sfx; static int sfxN;
 static struct { int at, n; } spot[FA_KINDS * 2][32]; static _Atomic int count[FA_KINDS * 2];
-static _Atomic float gGap = 3, gCad = 172, gEffort = 0; static _Atomic int gOn, gQuiet, gFirm, gOne, gMale;
+static _Atomic float gGap = 3, gHeard = 3, gCad = 180, gEffort = 0; static _Atomic int gOn, gQuiet, gFirm, gOne, gMale;
 static Shot shots[24]; static Thump thumps[6]; static Word words[12];
 static Biquad low, dull, tone; static Pan foot, head;
-static float gap = 3, bus, duck = 1, breath, talk = 1.15f, lean, headLean, dullDb, toneDb, lowHz = 12000;
+static float gap = 3, near = 3, bus, duck = 1, breath, talk = 1.15f, lean, headLean, dullDb, toneDb, lowHz = 12000;
 static double next = .1 * FA_RATE; static int step, lastStep = -1; static uint32_t seed = 2463534242u;
 static float outL[B], outR[B]; static int left = 0;
 
@@ -64,8 +64,8 @@ void fa_sound(int kind, int i, float at, float len) { // kind + 3 은 남성 숨
   if (i >= 32) return; int a = (int)(at * FA_RATE), n = (int)(len * FA_RATE); if (a + n > sfxN) n = sfxN - a; if (n < 1) return;
   spot[kind][i].at = a; spot[kind][i].n = n; if (atomic_load(&count[kind]) < i + 1) atomic_store(&count[kind], i + 1);
 }
-void fa_set(float g, float cad, float effort, int on, int quiet, int firm, int one, int male) {
-  gGap = clampf(g, -400, 400); gCad = cad; gEffort = effort; gQuiet = quiet; gFirm = firm; gOne = one; gMale = male; gOn = on;
+void fa_set(float g, float cad, float effort, int on, int quiet, int firm, int one, int male, float heard) {
+  gGap = clampf(g, -400, 400); gHeard = clampf(heard, 0, 400); gCad = cad; gEffort = effort; gQuiet = quiet; gFirm = firm; gOne = one; gMale = male; gOn = on;
 }
 int fa_say(int slot, float at, float len, float delay) {
   for (int i = 0; i < 12; i++) if (atomic_load(&words[i].state) == 0) { Word *w = &words[i];
@@ -145,14 +145,14 @@ static void block(void) {
   float steps[B] = { 0 }, voice[B] = { 0 }, talking = 0, a, l1[B], r1[B], l2[B], r2[B]; int on = gOn, firm = gFirm, male = gMale, one = gOne;
   for (int i = 0; i < 12; i++) { int s = atomic_load_explicit(&words[i].state, memory_order_acquire); if (s == 2) atomic_store_explicit(&words[i].state, 3, memory_order_release); else if (s == 1) talking = 1; }
 #define GO(v, to, sec) v += ((to) - v) * (1 - expf(-B / (FA_RATE * (sec))))
-  GO(gap, gGap, .1f); a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1), front = clampf(-z / 2, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
+  GO(near, gHeard, .1f); GO(gap, gGap, .1f); a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1), front = clampf(-z / 2, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
   float b0 = breath, t0 = talk, bus0 = bus * duck, le0 = lean, hl0 = headLean;
   GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f : 1, talking ? .12f : .3f); GO(lean, .6f / (1 + a / 5), .1f); GO(headLean, .5f / (1 + a / 6), .1f);
-  GO(toneDb, 2 * front - 9 * back, .1f); GO(dullDb, 2 * front - 8 * back, .1f); GO(lowHz, fmaxf(1100, 12000 / (1 + a / 5)), .1f);
+  GO(toneDb, 2 * front - 9 * back, .1f); GO(dullDb, 2 * front - 8 * back, .1f); GO(lowHz, fmaxf(1100, 12000 / (1 + near / 5)), .1f);
   GO(breath, gap < 1.5f ? 1.2f / (1 + fmaxf(0, a - .5f) / 3.5f) : 0, .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28), .1f);
   if (!on) next = .1 * FA_RATE;
   while (on && next < B) { // 다음 발걸음
-    int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = gEffort, want = gGap, l = (firm ? step % 4 ? 1.05f : 1.6f : .85f + rnd() * .3f) / powf(1 + fabsf(want) / 5, 1.15f), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2, c = step % 4;
+    int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = gEffort, want = gHeard, l = (firm ? step % 4 ? 1.05f : 1.6f : .85f + rnd() * .3f) / powf(1 + want / 5, 1.15f), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2, c = step % 4;
     if (cad > 0) { // 멈춰 서 있을 때는 숨소리만 낸다
       for (int i = 0; i < 6; i++) if (!thumps[i].gain) { thumps[i] = (Thump){ -t, lf ? 118 : 106, .5f * l }; break; }
       play(FA_STEP, t, 1.5f * l, (lf ? 1.05f : .98f) * (.95f + rnd() * .1f), 0);
