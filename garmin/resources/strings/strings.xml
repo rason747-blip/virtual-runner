@@ -1,0 +1,6 @@
+<strings>
+  <string id="AppName">Run Friend</string><string id="Ready">Press START</string><string id="Gps">Waiting for GPS</string><string id="Paused">Paused</string>
+  <string id="LinkOk">Phone OK</string><string id="LinkNo">No phone link</string><string id="LinkWait">Linking</string><string id="LinkSet">No code</string>
+  <string id="Resume">Resume</string><string id="Save">Save</string><string id="Discard">Discard</string><string id="Sure">Discard this run?</string><string id="Dropped">Discarded</string><string id="Saved">Saved</string>
+  <string id="Km">km</string><string id="CodeT">Connection code</string>
+</strings>

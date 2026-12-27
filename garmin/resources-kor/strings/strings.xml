@@ -1,0 +1,6 @@
+<strings>
+  <string id="AppName">같이 뛰는 친구</string><string id="Ready">START를 누르세요</string><string id="Gps">GPS 찾는 중</string><string id="Paused">일시정지</string>
+  <string id="LinkOk">폰 연결됨</string><string id="LinkNo">폰 연결 안 됨</string><string id="LinkWait">폰 연결 중</string><string id="LinkSet">연결 코드 없음</string>
+  <string id="Resume">계속 달리기</string><string id="Save">저장</string><string id="Discard">버리기</string><string id="Sure">기록을 버릴까요?</string><string id="Dropped">버렸습니다</string><string id="Saved">저장했습니다</string>
+  <string id="Km">km</string><string id="CodeT">연결 코드</string>
+</strings>

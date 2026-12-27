@@ -44,8 +44,8 @@ class Tracker {
   // 시계가 보내는 속도로 거리를 쌓는다. total 은 시계가 직접 잰 누적 거리(m)로, 없으면 null
   watch(v, total, t) {
     if (this.since === null) return;
-    const dt = this.last ? Math.min(5, Math.max(0, (t - this.last.t) / 1000)) : 0;
-    const step = total !== null && this.total != null && total >= this.total && total - this.total < 60 ? total - this.total : v * dt;
+    const raw = this.last ? Math.max(0, (t - this.last.t) / 1000) : 0, dt = Math.min(5, raw); // 신호가 늦게 와도 누적 거리로 빠진 만큼 채운다
+    const step = total !== null && this.total != null && total >= this.total && total - this.total < Math.max(60, 12 * raw) ? total - this.total : v * dt;
     this.fixed += this.tail + step; this.tail = 0; this.anchor = null; this.total = total;
     this.speed += (v - this.speed) * (this.speed ? 1 - Math.exp(-dt / 3) : 1); this.last = { t };
   }
