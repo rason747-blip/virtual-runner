@@ -1,7 +1,6 @@
 name: 아이폰 앱
 on:
-  push: { branches: [main], paths: ["ios/**", "friend/**", ".github/workflows/ios.yml"] }
-  schedule: [{ cron: "37 * * * *" }] # 맥 서버가 배정되지 않았을 때 다시 시도한다. 이미 만들었으면 바로 끝난다
+  workflow_dispatch: # 아이폰 앱은 Codemagic(codemagic.yaml)에서 만든다. 여기는 필요할 때만 직접 돌린다
 permissions: { contents: write }
 concurrency: { group: ios, cancel-in-progress: true }
 jobs:
