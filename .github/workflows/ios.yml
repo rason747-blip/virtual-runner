@@ -1,11 +1,21 @@
 name: 아이폰 앱
 on:
   push: { branches: [main], paths: ["ios/**", "friend/**", ".github/workflows/ios.yml"] }
+  schedule: [{ cron: "37 * * * *" }] # 맥 서버가 배정되지 않았을 때 다시 시도한다. 이미 만들었으면 바로 끝난다
 permissions: { contents: write }
 concurrency: { group: ios, cancel-in-progress: true }
 jobs:
+  need:
+    runs-on: ubuntu-latest
+    outputs: { go: "${{ steps.c.outputs.go }}" }
+    steps:
+      - id: c
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: if gh release view ios-test -R $GITHUB_REPOSITORY --json assets -q '.assets[].name' 2>/dev/null | grep -q "built-$GITHUB_SHA"; then echo go=no; else echo go=yes; fi | tee -a $GITHUB_OUTPUT
   build:
-    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15-intel, macos-26] } } # 맥 서버가 붐벼 여러 곳에 줄을 서고 먼저 된 것을 쓴다
+    needs: need
+    if: needs.need.outputs.go == 'yes'
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel, macos-26] } } # 맥 서버가 붐벼 여러 곳에 줄을 서고 먼저 된 것을 쓴다
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:

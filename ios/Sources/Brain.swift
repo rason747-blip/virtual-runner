@@ -44,7 +44,7 @@ final class Brain: NSObject, CLLocationManagerDelegate {
     }
     private func bridge() {
         let n = JSValue(newObjectIn: js)!, save = UserDefaults.standard, key = "friend.box"
-        func put(_ name: String, _ f: Any) { n.setObject(f, forKeyedSubscript: name as NSString) }
+        func put(_ name: String, _ f: AnyObject) { n.setObject(f, forKeyedSubscript: name as NSString) }
         let post: @convention(block) (String) -> Void = { [weak self] s in self?.screen?.draw(s) }
         let stored: @convention(block) () -> String = { (try? JSONSerialization.data(withJSONObject: save.dictionary(forKey: key) ?? [:])).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" }
         let store: @convention(block) (String, JSValue) -> Void = { k, v in var d = save.dictionary(forKey: key) ?? [:]; d[k] = v.isString ? v.toString() : nil; save.set(d, forKey: key) }
@@ -63,8 +63,8 @@ final class Brain: NSObject, CLLocationManagerDelegate {
             fa_set(Float(a[0].toDouble()), Float(a[1].toDouble()), Float(a[2].toDouble()), b(3), b(4), b(5), b(6), b(7)); self?.sound.keep(a[8].toBool())
         }
         let log: @convention(block) (String) -> Void = { [weak self] s in self?.log(s) }
-        put("post", post); put("stored", stored); put("store", store); put("read", read); put("gps", gpsOn); put("share", share); put("audio", audio); put("voice", voice)
-        put("spot", spot); put("say", say); put("hush", hush); put("talking", talking); put("sound", set); put("log", log); js.setObject(n, forKeyedSubscript: "N" as NSString)
+        put("post", unsafeBitCast(post, to: AnyObject.self)); put("stored", unsafeBitCast(stored, to: AnyObject.self)); put("store", unsafeBitCast(store, to: AnyObject.self)); put("read", unsafeBitCast(read, to: AnyObject.self)); put("gps", unsafeBitCast(gpsOn, to: AnyObject.self)); put("share", unsafeBitCast(share, to: AnyObject.self)); put("audio", unsafeBitCast(audio, to: AnyObject.self)); put("voice", unsafeBitCast(voice, to: AnyObject.self))
+        put("spot", unsafeBitCast(spot, to: AnyObject.self)); put("say", unsafeBitCast(say, to: AnyObject.self)); put("hush", unsafeBitCast(hush, to: AnyObject.self)); put("talking", unsafeBitCast(talking, to: AnyObject.self)); put("sound", unsafeBitCast(set, to: AnyObject.self)); put("log", unsafeBitCast(log, to: AnyObject.self)); js.setObject(n, forKeyedSubscript: "N" as NSString)
     }
 
     // 위치
@@ -83,7 +83,7 @@ final class Brain: NSObject, CLLocationManagerDelegate {
     private func refuse() { DispatchQueue.main.async { self.call("noFix", [1]) } }
     func locationManager(_ m: CLLocationManager, didUpdateLocations list: [CLLocation]) {
         for l in list where l.horizontalAccuracy >= 0 && l.timestamp.timeIntervalSinceNow > -10 {
-            call("fix", [l.coordinate.latitude, l.coordinate.longitude, l.horizontalAccuracy, l.speed >= 0 ? l.speed : NSNull(), l.verticalAccuracy > 0 ? l.altitude : NSNull(), l.timestamp.timeIntervalSince1970 * 1000])
+            call("fix", [l.coordinate.latitude, l.coordinate.longitude, l.horizontalAccuracy, l.speed >= 0 ? l.speed as Any : NSNull(), l.verticalAccuracy > 0 ? l.altitude as Any : NSNull(), l.timestamp.timeIntervalSince1970 * 1000])
         }
     }
     func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { log("위치 \(e.localizedDescription)") }
