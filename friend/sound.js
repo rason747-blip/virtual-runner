@@ -23,7 +23,7 @@ class FriendSound {
     const a = Math.abs(this.gap), t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), x = this.side * 1.1, z = -this.gap;
     for (const [p, y] of [[this.pan, -1.5], [this.headPan, 0]]) if (p.positionX) { set(p.positionX, x); set(p.positionY, y); set(p.positionZ, z); } else p.setPosition(x, y, z);
     set(this.lean.pan, this.side * .55 / (1 + a / 4)); set(this.headLean.pan, this.side * .3 / (1 + a / 6)); set(this.tone.gain, z > .8 ? -7 : 0);
-    set(this.low.frequency, Math.max(1100, 12000 / (1 + a / 5))); set(this.breath.gain, this.gap < 1.5 ? 2.1 / (1 + Math.max(0, a - .5) / 3.5) : 0); set(this.talk.gain, 1.15 / (1 + a / 28));
+    set(this.low.frequency, Math.max(1100, 12000 / (1 + a / 5))); set(this.breath.gain, this.gap < 1.5 ? 1.5 / (1 + Math.max(0, a - .5) / 3.5) : 0); set(this.talk.gain, 1.15 / (1 + a / 28));
   }
   clip(buf, [at, len], t, gain, rate, dest) { const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(dest); s.start(t, at, len); return s; }
   one(a) { return a[Math.floor(Math.random() * a.length)]; }
