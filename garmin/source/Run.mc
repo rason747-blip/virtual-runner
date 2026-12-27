@@ -88,6 +88,7 @@ class Run {
             if (i.currentHeartRate != null) { d.put("h", i.currentHeartRate); }
             if (i.currentCadence != null) { d.put("c", i.currentCadence); }
             if (i.totalAscent != null) { d.put("u", i.totalAscent); }
+            if (i.altitude != null) { d.put("a", i.altitude); }
             if (i.calories != null) { d.put("k", i.calories); }
             if (i has :currentPower && i.currentPower != null) { d.put("w", i.currentPower); }
         }
