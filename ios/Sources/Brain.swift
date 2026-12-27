@@ -9,7 +9,7 @@ final class Brain: NSObject, CLLocationManagerDelegate {
     private let js = JSContext()!, gps = CLLocationManager(), motion = CMMotionManager(), sound = Sound()
     private weak var screen: Screen?
     private var app: JSValue!, timer: Timer?, wantGps = false, booted = false, shown = true
-    private let test = ProcessInfo.processInfo.environment["FRIEND_TEST"] != nil, t0 = Date(); private var beats = 0
+    private let test = Log.test; private var beats = 0
 
     init(screen: Screen) {
         self.screen = screen; super.init()
@@ -88,15 +88,11 @@ final class Brain: NSObject, CLLocationManagerDelegate {
     }
     func locationManager(_ m: CLLocationManager, didFailWithError e: Error) { log("위치 \(e.localizedDescription)") }
 
-    // 시험할 때만 기록을 남긴다
-    private func log(_ s: String) {
-        guard test else { NSLog("%@", s); return }
-        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("log.txt"), d = Data("\(Int(Date().timeIntervalSince(t0)))초 \(s)\n".utf8)
-        if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(d); try? h.close() } else { try? d.write(to: u) }
-    }
+    private func log(_ s: String) { Log.put(s) }
     private func selfTest() {
         let click = "nodesClick(document.getElementById('start'))"
-        if beats == 20 { js.evaluateScript("var nodesClick=e=>APP.event(e.i,'click',null,null)"); js.evaluateScript(click) }
+        if beats == 1 { log("판단 시작") }
+        if beats == 20 { log("달리기 누름"); js.evaluateScript("var nodesClick=e=>APP.event(e.i,'click',null,null)"); js.evaluateScript(click) }
         if beats > 60, beats % 40 == 0, !alive, beats < 1200 { js.evaluateScript(click) }
         if beats % 100 == 0 {
             let v = js.evaluateScript("['where','say','msg'].map(i=>document.getElementById(i).textContent).join(' | ')+' | '+document.getElementById('nums').innerHTML.replace(/<[^>]*>/g,' ')")?.toString() ?? ""

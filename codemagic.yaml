@@ -19,15 +19,23 @@ workflows:
       - name: Test in simulator
         ignore_failure: true
         script: |
-          cd ios; ID=app.runfriend.ios
+          xcodebuild -version; cd ios; ID=app.runfriend.ios
+          up() { xcrun simctl spawn $D launchctl list | grep -q $ID && echo "[$1] APP RUNNING" || echo "[$1] APP DEAD"; }
           xcodebuild -project RunFriend.xcodeproj -scheme RunFriend -configuration Release -sdk iphonesimulator -derivedDataPath ds ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO build > ../out/sim.txt 2>&1 || { grep -E "error:|BUILD" ../out/sim.txt | sort -u | head -60; exit 1; }
           D=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $D; xcrun simctl bootstatus $D -b
           xcrun simctl install $D ds/Build/Products/Release-iphonesimulator/RunFriend.app; xcrun simctl privacy $D grant location $ID
           xcrun simctl location $D start --speed=2.8 --interval=1 37.5000,127.0000 37.5200,127.0000
-          SIMCTL_CHILD_FRIEND_TEST=1 xcrun simctl launch $D $ID; sleep 40; xcrun simctl io $D screenshot ../out/1.png
-          xcrun simctl launch $D com.apple.Preferences; sleep 90; xcrun simctl io $D screenshot ../out/2.png
-          xcrun simctl launch $D $ID; sleep 6; xcrun simctl io $D screenshot ../out/3.png
-          cp "$(xcrun simctl get_app_container $D $ID data)/Documents/log.txt" ../out/log.txt; cat ../out/log.txt
-          cp ~/Library/Logs/DiagnosticReports/RunFriend* ../out/ 2>/dev/null || true
+          SIMCTL_CHILD_FRIEND_TEST=1 xcrun simctl launch $D $ID; sleep 40; up open; xcrun simctl io $D screenshot ../out/1.png 2>/dev/null
+          xcrun simctl launch $D com.apple.Preferences; sleep 90; up background; xcrun simctl io $D screenshot ../out/2.png 2>/dev/null
+          xcrun simctl launch $D $ID; sleep 6; up back; xcrun simctl io $D screenshot ../out/3.png 2>/dev/null
+          cp ~/Library/Logs/DiagnosticReports/RunFriend* ../out/ 2>/dev/null
+          python3 - <<'P'
+          import glob, json
+          for f in sorted(glob.glob('../out/RunFriend*.ips'))[:2]:
+              d = json.loads(open(f).read().split('\n', 1)[1]); im = d['usedImages']
+              print('CRASH', d.get('exception'), d.get('termination', {}).get('reasons'), str(d.get('asi'))[:600])
+              for q in (d.get('lastExceptionBacktrace') or [t for t in d['threads'] if t.get('triggered')][0]['frames'])[:14]: print('  ', im[q['imageIndex']].get('name'), q.get('symbol'), q.get('sourceLine', ''))
+          P
+          echo ===== RESULT; cp "$(xcrun simctl get_app_container $D $ID data)/Documents/log.txt" ../out/log.txt; cut -c1-150 ../out/log.txt
     artifacts:
       - out/*

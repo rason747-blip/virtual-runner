@@ -2,9 +2,26 @@ import UIKit
 import WebKit
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
+    static let screen = Screen() // 화면이 꺼진 동안 iOS 가 창을 거둬 가도 달리기가 이어지게 앱이 들고 있는다
+    func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { Log.put("앱 시작"); return true }
+}
+
+/// iOS 27 부터는 창을 이 방식으로 띄워야 앱이 켜진다
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let w = UIWindow(frame: UIScreen.main.bounds); w.rootViewController = Screen(); w.makeKeyAndVisible(); window = w; return true
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let s = scene as? UIWindowScene else { return }
+        let w = UIWindow(windowScene: s); w.rootViewController = AppDelegate.screen; w.makeKeyAndVisible(); window = w; Log.put("창 열림")
+    }
+}
+
+/// 시험할 때만 기록을 남긴다
+enum Log {
+    static let test = ProcessInfo.processInfo.environment["FRIEND_TEST"] != nil, t0 = Date()
+    static func put(_ s: String) {
+        guard test else { NSLog("%@", s); return }
+        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("log.txt"), d = Data("\(Int(Date().timeIntervalSince(t0)))초 \(s)\n".utf8)
+        if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(d); try? h.close() } else { try? d.write(to: u) }
     }
 }
 
@@ -46,10 +63,11 @@ final class Screen: UIViewController, WKNavigationDelegate {
         n.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in self?.brain.visible(true) }
     }
     private func load() { ready = false; web.load(URLRequest(url: URL(string: "friend://app/index.html")!)) }
+    func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { Log.put("화면 오류 \(e.localizedDescription)") }
     func webViewWebContentProcessDidTerminate(_ w: WKWebView) { load() } // 화면만 다시 그리고 달리기는 이어진다
     func got(_ body: Any) {
         guard let a = body as? [Any], a.count == 2, let k = a[0] as? String else { return }
-        if k == "tap", let n = a[1] as? Int { tap(n) } else if k == "tree", let t = a[1] as? String { ready = true; brain.tree(t) } else if k == "event", let e = a[1] as? [Any], e.count == 4 { brain.event(e) }
+        if k == "tap", let n = a[1] as? Int { tap(n) } else if k == "tree", let t = a[1] as? String { ready = true; Log.put("화면 준비"); brain.tree(t) } else if k == "event", let e = a[1] as? [Any], e.count == 4 { brain.event(e) }
     }
     // 줄자 눈금의 손 느낌: 작은 눈금은 딸깍, 큰 눈금은 톡, 양 끝은 단단하게
     private let small = UISelectionFeedbackGenerator(), big = UIImpactFeedbackGenerator(style: .light), stop = UIImpactFeedbackGenerator(style: .rigid)

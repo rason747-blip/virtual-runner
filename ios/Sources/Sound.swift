@@ -21,7 +21,7 @@ final class Sound {
             guard let h = data("hrtf.bin"), fa_init(h.bytes, h.length) != 0, let s = data("sfx.mp3"), fa_load(Int32(FA_SFX), s.bytes, s.length) != 0 else { return false }
             files = [s]; loaded = true
         }
-        wanted = true; idle = Date(); return run()
+        Log.put("소리 준비"); wanted = true; idle = Date(); let ok = run(); Log.put("소리 시작 \(ok)"); return ok
     }
     private func run() -> Bool {
         if engine.isRunning { return true }
@@ -36,7 +36,7 @@ final class Sound {
                 engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: f); node = n
             }
             engine.prepare(); try engine.start(); return true
-        } catch { NSLog("소리 %@", error.localizedDescription); return false }
+        } catch { Log.put("소리 오류 \(error.localizedDescription)"); return false }
     }
     private func revive() { if wanted { tried = Date(); _ = run() } }
     func voice(_ v: String) -> Bool {
