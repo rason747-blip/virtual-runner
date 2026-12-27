@@ -1,6 +1,6 @@
 // 가상 러너로 친구의 판단을 시험한다. node test/friend.test.js [무작위 러너 수]
 const fs = require('fs'), dir = __dirname + '/../friend/';
-const { Tracker, Buddy, Past, Log, Share, Duel } = new Function(['tracker.js', 'game.js', 'buddy.js'].map(f => fs.readFileSync(dir + f, 'utf8')).join('\n') + '\nreturn { Tracker, Buddy, Past, Log, Share, Duel };')();
+const { Tracker, Buddy, Past, Log, Share, Duel, feelPlan } = new Function(['tracker.js', 'game.js', 'buddy.js'].map(f => fs.readFileSync(dir + f, 'utf8')).join('\n') + '\nreturn { Tracker, Buddy, Past, Log, Share, Duel, feelPlan };')();
 const pace = p => Math.floor(p / 60) + ':' + String(Math.round(p % 60)).padStart(2, '0');
 
 // o: goal 목표, can 편하게 낼 수 있는 페이스, follow 친구를 따라가려는 정도 0~1, act(t) → {v 속도 배율, stop, walk, dark 신호 끊김, grade 경사, beat 심박 오류}
@@ -11,7 +11,7 @@ function run(o) {
   for (let i = 0; i < T * 4; i++) {
     const t = i / 4, a = act(t), can = 1000 / o.can * (1 - (o.tire || 0) * t / T), g = a.grade || 0, hill = g > 0 ? 1 / (1 + 3.2 * g) : 1, f = b.friend;
     let want = Math.min(can * (f.phase === 'pull' ? 1.03 : 1), habit); if (o.follow && b.gap > -2 && b.gap < 12) want += (Math.min(can * (f.phase === 'pull' ? 1.03 : 1), f.v + b.gap * .05) - want) * o.follow;
-    if (du.phase !== was) { if (du.racing) push = o.fight === undefined ? 0 : o.fight + norm() * .03; was = du.phase; r.duels = (r.duels || 0) + (du.phase === 'race'); if (du.phase === 'ask' && risk > 40) r.bad = '위험할 때 승부를 걺'; } risk = hr > max || a.walk || a.stop || Math.abs(g) > .035 ? risk + .25 : 0; if (du.racing) want *= 1 + push; if (o.tap && t === o.tap) b.ease(tr.distance(t * 1000)); if (o.quit && t === o.quit) { r.may = b.mayAsk(t, tr.distance(t * 1000)); if (r.may) b.asked = tr.distance(t * 1000); }
+    if (du.phase !== was) { if (du.racing) push = o.fight === undefined ? 0 : o.fight + norm() * .03; was = du.phase; r.duels = (r.duels || 0) + (du.phase === 'race'); if (du.phase === 'ask' && risk > 40) r.bad = '위험할 때 승부를 걺'; } risk = hr > max || a.walk || a.stop || Math.abs(g) > .035 ? risk + .25 : 0; if (du.racing) want *= 1 + push; if (o.wrap && t === o.wrap) r.wrapAt = b.wrap(tr.distance(t * 1000)) && tr.distance(t * 1000); if (o.tap && t === o.tap) b.ease(tr.distance(t * 1000)); if (o.quit && t === o.quit) { r.may = b.mayAsk(t, tr.distance(t * 1000)); if (r.may) b.asked = tr.distance(t * 1000); }
     want *= hill * (a.v || 1); if (a.walk) want = 1.4; if (a.stop) want = 0; v += (want * (1 + (want ? norm() * .03 : 0)) - v) * .15; x += v * .25; h += v * .25 * g;
     slowly = v < 1.2 ? slowly + .25 : 0; const effort = v / hill / (1000 / o.can); hr += ((o.rest || 70) + 95 * Math.min(1.25, effort) - hr) * .25 / 35;
     if (!a.dark) {
@@ -79,6 +79,13 @@ const cases = [
   ['10km 절반과 1km씩', { can: 328, pace: 330, min: 50, metres: 10000 }, r => r.count('half') === 1 && r.count('chunk') === 3],
   ['지난번의 나보다 빠름', { can: 320, pace: 325, min: 30, metres: 5000, opt: { past: even(5000, 1700) } }, r => r.has('aheadme') && !r.has('wait') && !r.has('duel')],
   ['친한 친구보다 느림', { can: 350, pace: 350, min: 30, opt: { past: even(5000, 1600), who: 'rv' } }, r => r.has('behindrv') && r.maxGap > 100],
+  ['거리 없이 달리기', { can: 328, pace: 330, min: 40, rest: 50 }, r => r.count('kms') === 7 && !r.has('last') && !r.has('done') && !r.has('half') && !r.has('chunk')],
+  ['달리다가 마무리', { can: 300, pace: 330, min: 40, wrap: 1500, duel: 1, fight: .06 }, r => { const e = r.lines.find(s => /fin|done/.test(s.say)); return r.has('last') && r.has('sprint') && e && Math.abs(e.t - 1500 - 160) < 25 && r.has('bonus'); }],
+  ['시작하자마자 마무리', { can: 328, pace: 330, min: 10, wrap: 60 }, r => r.has('done') && !r.has('duel')],
+  ['30분 정하기', { can: 328, pace: 330, min: 35, duel: 1, opt: { time: 1800 } }, r => { const e = r.lines.find(s => /fin|done/.test(s.say)); return r.count('half') === 1 && r.has('last') && e && Math.abs(e.t - 1800) < 40; }],
+  ['30분, 걷다 뛰다', { can: 328, pace: 330, min: 40, opt: { time: 1800 }, act: t => t % 300 > 200 ? { walk: 1 } : {} }, r => { const e = r.lines.find(s => /fin|done/.test(s.say)); return e && Math.abs(e.t - 1800) < 120; }],
+  ['꼭 3km, 도전 5km', { can: 328, pace: 330, min: 30, metres: 5000, rest: 50, opt: { least: 3000 }, quit: 1200 }, r => r.count('least') === 1 && r.has('done') && !r.may],
+  ['꼭 3km 전에 멈추려 함', { can: 328, pace: 330, min: 30, metres: 5000, rest: 50, opt: { least: 3000 }, quit: 600 }, r => r.may && r.has('did')],
 ];
 let bad = 0;
 for (const [name, o, ok] of cases) {
@@ -105,6 +112,10 @@ for (const f of fails.slice(0, 4)) console.log('  ', ...f);
 let won = 0, all = 0; const rates = [];
 for (let k = 0; k < 8; k++) { let edge = .035, w = 0, n = 0; for (let j = 0; j < 30; j++) { const r = run({ seed: k * 100 + j + 1, can: 300, pace: 330, min: 45, metres: 7000, fight: .02 + k * .008, duel: 1, opt: { duel: { edge } } }); edge = r.edge; if (j > 9) { w += r.won; n += r.won + r.lost; } } won += w; all += n; rates.push((w / n * 100).toFixed(0)); }
 console.log(`승부 ${all}번 중 이긴 비율 ${(won / all * 100).toFixed(0)}% (러너별 ${rates.join(', ')})`); if (won / all < .5 || won / all > .7) bad++;
+// 컨디션으로 거리 정하기
+{ const D = 864e5, now = 1e12, mk = (...km) => km.map((x, i) => ({ at: now - (km.length - i) * 2 * D, d: x * 1000 })), eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), ok = [feelPlan(mk(5, 5), 'normal', now) === null, eq(feelPlan(mk(5, 5, 5), 'normal', now), { least: 3.5, dare: 5 }), eq(feelPlan(mk(5, 5, 5), 'long', now), { least: 5, dare: 5.5 }), eq(feelPlan(mk(5, 5, 5), 'light', now), { least: 2.5, dare: 3.5 }), feelPlan(mk(5, 5, 5), 'normal', now + 20 * D).dare <= 3.5, feelPlan(mk(5, 5, 5), 'normal', now + 90 * D) === null];
+  for (let i = 0; i < 500; i++) { const a = mk(...Array.from({ length: 5 }, (x, j) => .6 + (i * 7 + j * 13) % 40 / 3)), top = Math.max(...a.map(r => r.d)) / 1000; for (const f of ['light', 'normal', 'long']) { const p = feelPlan(a, f, now); if (!(p.least >= .5 && p.dare > p.least && p.dare <= Math.max(1, top * 1.1 + .1))) ok.push(false); } }
+  console.log('컨디션 거리', ok.every(Boolean) ? '통과' : '실패 ' + ok.slice(0, 10)); if (!ok.every(Boolean)) bad++; }
 // 기록과 링크
 { const p = even(5000, 1700); const ok = [Math.abs(p.at(p.time(1234)) - 1234) < .01, Math.abs(p.at(1700) - 5000) < .01, p.time(6000) > 2030, p.at(0) === 0]; const g = { n: '민수', d: 5020, s: 1700, p: Array.from({ length: 50 }, (x, i) => (i + 1) * 34) }, x = Share.pack(g), y = Share.open(x);
   ok.push(y.n === '민수', y.p[49] === 1700, Share.open('') === null, Share.open('abc') === null, Share.open(Share.pack({ ...g, p: g.p.map(v => v / 10) })) === null, Share.open(btoa('["<b>",1,1,[]]')) === null, x.length < 400);

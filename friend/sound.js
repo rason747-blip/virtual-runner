@@ -1,5 +1,5 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '6'; // 파일을 바꾸면 올린다
+const VER = '7'; // 파일을 바꾸면 올린다
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
 class FriendSound {
   constructor() { this.gap = 3; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 172; this.effort = 0; this.foot = 0; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; this.files = {}; this.buf = {}; this.quiet = false; this.firm = false; }
@@ -55,9 +55,10 @@ class FriendSound {
       this.foot++; this.nextStep += iv * (1 + (this.firm ? 0 : (Math.random() - .5) * .03));
     }
   }
-  say(k, pace, then) { // 읽은 문장을 돌려준다. pace(초)나 then([[이름, 번호]…])을 주면 이어서 말한다
+  say(k, pace, then, pick) { // pick: 고르지 않고 정해진 문장을 읽는다
+    // 읽은 문장을 돌려준다. pace(초)나 then([[이름, 번호]…])을 주면 이어서 말한다
     const L = this.map?.lines[k]; if (!this.ready || !L) return ''; if (!this.bags[k]?.length) this.bags[k] = L.map((x, i) => i).filter(i => (this.goal === 330 || !L[i].includes('오분 삼십초')) && !(this.strict && /기다려 줄게|뛸게|늦출게|어디 안 가|여기 있어/.test(L[i]))).sort(() => Math.random() - .5);
-    this.hush(); const i = this.bags[k].pop(), t = this.ac.currentTime; this.duck.gain.setTargetAtTime(.6, t, .12);
+    this.hush(); const i = pick ?? this.bags[k].pop(), t = this.ac.currentTime; this.duck.gain.setTargetAtTime(.6, t, .12);
     const list = [[k, i], ...(pace ? [['pace', Math.round((pace - 190) / 10)]] : []), ...(then || [])].filter(([a, b]) => this.map[this.voice][a]?.[b]); let at = t + .05;
     const all = list.map(([a, b]) => { const c = this.map[this.voice][a][b], s = this.clip(this.buf[this.voice + (this.more[a] ? '2' : '')], c, at, 1, 1, this.talk); at += c[1] + .08; return s; }), s = all.at(-1);
     this.before = all.slice(0, -1); this.talking = s;

@@ -51,6 +51,13 @@ class Log {
   }
 }
 
+// 최근 기록과 오늘 컨디션으로 꼭 뛸 거리와 도전 거리를 정한다(km). 최근 가장 길게 뛴 거리보다 10% 넘게 늘리지 않는다
+function feelPlan(runs, feel, now) {
+  const a = runs.filter(r => now - r.at < 42 * 864e5 && r.d >= 500).slice(-5); if (a.length < 3) return null;
+  const mean = a.reduce((s, r) => s + r.d, 0) / a.length / 1000, top = Math.max(...a.map(r => r.d)) / 1000, back = now - a.at(-1).at > 10 * 864e5 ? .7 : 1, [lo, hi] = { light: [.5, .75], normal: [.75, 1], long: [1, 1.15] }[feel] || [.75, 1];
+  const half = x => Math.floor(x * 2 + 1e-6) / 2, dare = Math.max(1, half(Math.min(mean * hi, top * 1.1) * back + .1)), least = Math.max(.5, Math.min(half(mean * lo * back), dare - .5)); return { least, dare };
+}
+
 // 기록을 링크로 주고받는다. 100m 마다의 시간만 담고 위치는 담지 않는다
 const Share = {
   pack({ n, d, s, p }) { let was = 0; const q = p.map(x => { const r = Math.round(x) - was; was += r; return r; }); return btoa(unescape(encodeURIComponent(JSON.stringify([String(n || '').slice(0, 12), Math.round(d), Math.round(s), q])))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },

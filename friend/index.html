@@ -12,6 +12,7 @@ button[aria-pressed=true]{background:#fbeee8;color:#22110c}button.go{background:
 .set{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;text-align:center;margin-bottom:20px}.set output{font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}.set button{font-size:28px;padding:0}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-bottom:20px}
 .line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #443029}.line button{flex:none}
+.num{display:flex;justify-content:center;align-items:baseline;gap:6px}.num b{font-size:22px}.num input{width:3.2em;padding:4px;text-align:right;font:700 40px/1 "Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
 .note{background:#33201a;border-radius:10px;padding:12px 14px;margin:0 0 20px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.praise{font-size:19px;margin:0 0 6px;color:#ffe14d}
 .dim,.line p{margin:0;color:#d3b3a7;font-size:15px}.acts{display:grid;gap:12px;margin:18px 0}
 #run{display:grid;grid-template-rows:auto 1fr auto;gap:14px;height:100%}
@@ -25,7 +26,11 @@ button[aria-pressed=true]{background:#fbeee8;color:#22110c}button.go{background:
 <h2>누구와 달릴까요</h2><div class="row" data-k="with"><button data-v="pace">페이스 친구</button><button data-v="me">지난번의 나</button><button data-v="rv">친한 친구</button></div>
 <p class="dim" id="withT" style="margin:-8px 0 18px"></p>
 <div id="paceBox"><h2>친구의 1km 페이스</h2><div class="set"><button data-g="5" aria-label="5초 느리게">−</button><output id="goal"></output><button data-g="-5" aria-label="5초 빠르게">+</button></div></div>
-<h2>오늘 거리</h2><div class="set"><button data-m="-1" aria-label="1km 줄이기">−</button><output id="len"></output><button data-m="1" aria-label="1km 늘리기">+</button></div>
+<h2>오늘 얼마나 달릴까요</h2><div class="two" data-k="by"><button data-v="dist">거리 정하기</button><button data-v="free">달리면서 정하기</button><button data-v="time">시간 정하기</button><button data-v="feel">컨디션으로</button></div>
+<div class="set" id="distBox"><button data-m="-1" aria-label="1km 줄이기">−</button><span class="num"><input id="len" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="오늘 거리, km"><b>km</b></span><button data-m="1" aria-label="1km 늘리기">+</button></div>
+<div class="set" id="timeBox"><button data-n="-5" aria-label="5분 줄이기">−</button><output id="mins"></output><button data-n="5" aria-label="5분 늘리기">+</button></div>
+<div class="row" id="feelBox" data-k="feel" style="margin-bottom:10px"><button data-v="light">가볍게</button><button data-v="normal">보통</button><button data-v="long">길게</button></div>
+<p class="dim" id="byT" style="margin:0 0 18px"></p>
 <h2>이 심박수를 넘으면 쉬어 가기</h2><div class="set"><button data-b="-5" aria-label="5 낮추기">−</button><output id="max"></output><button data-b="5" aria-label="5 높이기">+</button></div>
 <div id="leadBox"><h2>많이 뒤처지면</h2><div class="row" data-k="lead"><button data-v="soft">같이 가기</button><button data-v="hard">봐주지 않기</button></div>
 <p class="dim" id="leadT" style="margin:-8px 0 18px"></p>
@@ -52,9 +57,9 @@ button[aria-pressed=true]{background:#fbeee8;color:#22110c}button.go{background:
 <div class="acts"><button class="go" id="start" disabled>휴대폰 위치를 켜 주세요</button><button id="demo">제자리에서 미리 듣기</button></div>
 <p class="dim">화면이 꺼지면 측정과 소리가 멈춥니다. 주머니에 넣을 때는 달리기 화면의 터치 잠금을 쓰세요. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(MentalSanityOff, Kuroseishin, UncleSigmund)입니다.</p></section>
 <section id="run" hidden><div id="nums"></div><div id="mid"><p id="where"></p><p id="say" role="status"></p><p id="msg"></p></div>
-<div class="acts" style="margin:0"><div class="row" style="margin:0"><button id="tired">오늘 힘들어</button><button id="lockB">터치 잠금</button></div><div class="row" style="margin:0"><button id="pause">일시정지</button><button id="end">종료</button></div></div></section>
+<div class="acts" style="margin:0"><div class="row" style="margin:0"><button id="tired">오늘 힘들어</button><button id="wrap" hidden>마지막 500 m</button><button id="lockB">터치 잠금</button></div><div class="row" style="margin:0"><button id="pause">일시정지</button><button id="end">종료</button></div></div></section>
 <section id="done" hidden><h1>달리기 완료</h1><p id="res" style="font-size:22px"></p><div id="praise"></div><div id="sum"></div>
 <h2 style="margin-top:22px">다음 달리기 약속</h2><div class="two" id="vow"><button data-w="same">같은 거리 한 번 더</button><button data-w="far">0.5 km 더</button><button data-w="fast">1km를 5초 더 빠르게</button><button data-w="none">다음에 정하기</button></div><p class="dim" id="vowT" role="status"></p>
 <div id="shareBox"><h2 style="margin-top:22px">친한 친구와 겨루기</h2><p class="dim">링크를 받은 친구는 내 기록과 함께 달릴 수 있습니다. 이름, 거리, 구간별 시간만 담고 위치는 담지 않습니다.</p><label for="me">내 이름(선택)</label><input id="me" maxlength="12" autocomplete="nickname"><button id="share" style="width:100%;margin-top:10px">기록 링크 보내기</button><p class="dim" id="shareT" role="status" style="overflow-wrap:anywhere"></p></div><div class="acts"><button class="go" id="home">처음으로</button></div></section>
 <div id="lock" hidden><b style="font-size:24px">터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=6"></script><script src="game.js?v=6"></script><script src="buddy.js?v=6"></script><script src="sound.js?v=6"></script><script src="app.js?v=6"></script></body></html>
+<script src="tracker.js?v=7"></script><script src="game.js?v=7"></script><script src="buddy.js?v=7"></script><script src="sound.js?v=7"></script><script src="app.js?v=7"></script></body></html>
