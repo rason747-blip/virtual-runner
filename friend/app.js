@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, max: 165, mode: 'run', lead: 'soft', voice: 'f', ear: 'both', with: 'pace', duel: 'on', by: '', font: 'sport', mins: 30, feel: 'normal' };
+const S = { goal: 330, len: 5, max: 165, mode: 'run', lead: 'soft', voice: 'f', ear: 'both', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal' };
 try { Object.assign(S, JSON.parse(localStorage.getItem('friend') || '{}')); } catch {}
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -19,9 +19,9 @@ const links = []; // 연결한 기기들. 시계와 심박 벨트처럼 여러 �
 const holdOf = l => l?.cloud ? 15000 : 6000; // 인터넷을 거치는 시계 앱은 늦게 올 수 있어 더 기다린다
 const beatNow = t => watch.beat !== null && t - watch.beatAt < holdOf(watch.beatBy) + 2000 ? watch.beat : null, watchRuns = t => S.mode === 'virtual' && watch.speed !== null && t - watch.runAt < holdOf(watch.runBy);
 
-const wide = () => { $('len').style.width = Math.max(1.1, $('len').value.length * (S.font === 'neat' ? .6 : .52) + .35) + 'em'; }; // 숫자 길이만큼만 넓혀 가운데에 둔다
+const wide = () => { $('len').style.width = Math.max(1.1, $('len').value.length * .52 + .35) + 'em'; }; // 숫자 길이만큼만 넓혀 가운데에 둔다
 function ui() {
-  document.documentElement.dataset.font = S.font; $('goal').textContent = pace(S.goal); $('goal').classList.toggle('long', S.goal >= 600); if (document.activeElement !== $('len')) $('len').value = S.len; wide(); $('mins').textContent = S.mins; $('max').textContent = S.max;
+  $('goal').textContent = pace(S.goal); $('goal').classList.toggle('long', S.goal >= 600); if (document.activeElement !== $('len')) $('len').value = S.len; wide(); $('mins').textContent = S.mins; $('max').textContent = S.max;
   document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', S[b.parentNode.dataset.k] === b.dataset.v));
   const me = lastRun(), rv = rival(), w = S.with; if (w === 'me' && !me || w === 'rv' && !rv) { S.with = 'pace'; return ui(); }
   document.querySelector('[data-v=me]').disabled = !me; document.querySelector('[data-v=rv]').disabled = !rv; $('paceBox').hidden = $('leadBox').hidden = w !== 'pace';
