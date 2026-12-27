@@ -24,7 +24,7 @@ function ui() {
   $('goal').textContent = pace(S.goal); $('goal').classList.toggle('long', S.goal >= 600); if (document.activeElement !== $('len')) $('len').value = S.len; wide(); $('mins').textContent = S.mins; $('max').textContent = S.max;
   document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', S[b.parentNode.dataset.k] === b.dataset.v));
   const me = lastRun(), rv = rival(), w = S.with; if (w === 'me' && !me || w === 'rv' && !rv) { S.with = 'pace'; return ui(); }
-  document.querySelector('[data-v=me]').disabled = !me; document.querySelector('[data-v=rv]').disabled = !rv; $('paceBox').hidden = $('leadBox').hidden = w !== 'pace';
+  document.querySelector('[data-v=me]').disabled = !me; document.querySelector('[data-v=rv]').disabled = !rv; $('paceBox').hidden = $('leadTop').hidden = $('leadBox').hidden = w !== 'pace';
   const old = w === 'me' ? me : w === 'rv' ? rv : null; $('pastBox').hidden = !old; if (old) { $('pastP').textContent = pace(old.s / old.d * 1000); $('pastT').textContent = `${(old.d / 1000).toFixed(2)} km를 달린 평균 페이스`; }
   $('withT').textContent = w === 'me' ? '지난번 기록 그대로 뜁니다.' : w === 'rv' ? `${rv.n || '친구'}의 기록 그대로 뜁니다.` : !me ? '1 km 넘게 달리면 지난번의 나와 뛸 수 있습니다.' : !rv ? '친한 친구는 기록 링크를 받으면 켜집니다.' : '고른 페이스로 함께 뜁니다.';
   const plan3 = feelPlan(runs(), S.feel, Date.now()); if (S.by === 'feel' && !plan3) { S.by = 'dist'; return ui(); } document.querySelector('[data-v=feel]').disabled = !plan3;
@@ -33,7 +33,7 @@ function ui() {
   const y = tally(); $('duelT').textContent = S.duel === 'on' ? '10분 넘게 달리면 가끔 1분 승부를 걸고, 마지막 500 m는 결승선까지 겨룹니다. 심박수가 높거나 언덕, 밤에는 걸지 않습니다.' : '승부 없이 함께 뜁니다.'; $('tally').textContent = y.w + y.l ? `이번 달 ${y.w}승 ${y.l}패` : '';
   const paced = links.some(l => l.run);
   $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계가 없어도 됩니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
-  $('leadT').textContent = S.lead === 'soft' ? '친구가 돌아와 이끌어 줍니다. 그래도 힘들면 목표를 조금 낮춥니다.' : '친구가 목표 페이스를 끝까지 그대로 지킵니다.';
+  $('leadT').textContent = S.lead === 'soft' ? '돌아와 이끌어 주고, 그래도 힘들면 목표를 낮춥니다.' : '목표 페이스를 끝까지 그대로 지킵니다.';
   const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); off = S.mode === 'run' && gpsId === null; $('start').disabled = !ok && !off; $('start').textContent = ok ? '같이 달리기' : off ? '위치 켜고 달리기' : S.mode === 'run' ? '위치를 찾는 중' : paced ? '페이스 신호를 기다리는 중' : '기기를 연결해 주세요';
   snd.goal = S.goal; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
 }

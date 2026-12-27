@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head><body>
 <section id="setup">
 <header class="track">
@@ -15,6 +15,11 @@
 <p id="withT"></p>
 </header>
 <main>
+<div id="leadTop">
+<h2>많이 뒤처지면</h2>
+<div class="seg" data-k="lead" role="group" aria-label="많이 뒤처지면"><button data-v="soft">같이 가기</button><button data-v="hard">봐주지 않기</button></div>
+<p class="dim" id="leadT"></p>
+</div>
 <h2>얼마나 달릴까요</h2>
 <div class="seg" data-k="by" role="group" aria-label="얼마나 달릴까요"><button data-v="dist">거리</button><button data-v="time">시간</button><button data-v="feel">컨디션</button><button data-v="free">자유</button></div>
 <div class="step" id="distBox"><label><input id="len" class="num" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="오늘 거리, km"><b>km</b></label><div class="dial" data-of="len"></div><div class="ends"><button data-m="-0.25" aria-label="0.25km 줄이기">짧게</button><button data-m="0.25" aria-label="0.25km 늘리기">길게</button></div></div>
@@ -22,9 +27,6 @@
 <div class="seg" id="feelBox" data-k="feel" role="group" aria-label="오늘 컨디션"><button data-v="light">가볍게</button><button data-v="normal">보통</button><button data-v="long">길게</button></div>
 <p class="dim" id="byT"></p>
 <div id="leadBox">
-<h2>많이 뒤처지면</h2>
-<div class="seg" data-k="lead" role="group" aria-label="많이 뒤처지면"><button data-v="soft">같이 가기</button><button data-v="hard">봐주지 않기</button></div>
-<p class="dim" id="leadT"></p>
 <h2>승부 <small id="tally"></small></h2>
 <div class="seg" data-k="duel" role="group" aria-label="승부"><button data-v="on">가끔 걸기</button><button data-v="off">안 하기</button></div>
 <p class="dim" id="duelT"></p>
@@ -72,4 +74,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=11"></script><script src="game.js?v=11"></script><script src="buddy.js?v=11"></script><script src="sound.js?v=11"></script><script src="app.js?v=11"></script><script src="dial.js?v=11"></script></body></html>
+<script src="tracker.js?v=12"></script><script src="game.js?v=12"></script><script src="buddy.js?v=12"></script><script src="sound.js?v=12"></script><script src="app.js?v=12"></script><script src="dial.js?v=12"></script></body></html>
