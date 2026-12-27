@@ -5,7 +5,7 @@ permissions: { contents: write }
 concurrency: { group: ios, cancel-in-progress: true }
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
         timeout-minutes: 20
         run: |
           set -x; cd ios; ID=app.runfriend.ios
-          xcodebuild -project RunFriend.xcodeproj -scheme RunFriend -configuration Release -sdk iphonesimulator -derivedDataPath ds ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ../out/sim.txt | grep -E "error:|BUILD" || true
+          xcodebuild -project RunFriend.xcodeproj -scheme RunFriend -configuration Release -sdk iphonesimulator -derivedDataPath ds ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ../out/sim.txt | grep -E "error:|BUILD" || true
           D=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]" | head -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $D; xcrun simctl bootstatus $D -b
           xcrun simctl install $D ds/Build/Products/Release-iphonesimulator/RunFriend.app; xcrun simctl privacy $D grant location $ID
           xcrun simctl location $D start --speed=2.8 --interval=1 37.5000,127.0000 37.5200,127.0000
