@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, max: 165, mode: 'run', lead: 'soft', voice: 'f', ear: 'both', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal' };
+const S = { goal: 330, len: 5, max: 165, mode: 'run', lead: 'soft', voice: 'f', ear: 'both', with: 'pace', duel: 'on', by: '', font: 'sport', mins: 30, feel: 'normal' };
 try { Object.assign(S, JSON.parse(localStorage.getItem('friend') || '{}')); } catch {}
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -19,20 +19,22 @@ const links = []; // 연결한 기기들. 시계와 심박 벨트처럼 여러 �
 const holdOf = l => l?.cloud ? 15000 : 6000; // 인터넷을 거치는 시계 앱은 늦게 올 수 있어 더 기다린다
 const beatNow = t => watch.beat !== null && t - watch.beatAt < holdOf(watch.beatBy) + 2000 ? watch.beat : null, watchRuns = t => S.mode === 'virtual' && watch.speed !== null && t - watch.runAt < holdOf(watch.runBy);
 
+const wide = () => { $('len').style.width = Math.max(1.1, $('len').value.length * (S.font === 'neat' ? .6 : .52) + .35) + 'em'; }; // 숫자 길이만큼만 넓혀 가운데에 둔다
 function ui() {
-  $('goal').textContent = pace(S.goal); if (document.activeElement !== $('len')) $('len').value = S.len; $('mins').textContent = S.mins + '분'; $('max').textContent = S.max;
+  document.documentElement.dataset.font = S.font; $('goal').textContent = pace(S.goal); $('goal').classList.toggle('long', S.goal >= 600); if (document.activeElement !== $('len')) $('len').value = S.len; wide(); $('mins').textContent = S.mins; $('max').textContent = S.max;
   document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', S[b.parentNode.dataset.k] === b.dataset.v));
   const me = lastRun(), rv = rival(), w = S.with; if (w === 'me' && !me || w === 'rv' && !rv) { S.with = 'pace'; return ui(); }
   document.querySelector('[data-v=me]').disabled = !me; document.querySelector('[data-v=rv]').disabled = !rv; $('paceBox').hidden = $('leadBox').hidden = w !== 'pace';
-  $('withT').textContent = w === 'me' ? `지난번 기록 그대로 뜁니다. ${about(me)}` : w === 'rv' ? `${rv.n || '친구'}의 기록 그대로 뜁니다. ${about(rv)}` : me && rv ? '고른 페이스로 함께 뜁니다.' : !me ? '1 km 넘게 한 번 달리면 지난번의 나와 뛸 수 있습니다. 친한 친구는 기록 링크를 받으면 켜집니다.' : '고른 페이스로 함께 뜁니다. 친한 친구는 기록 링크를 받으면 켜집니다.';
+  const old = w === 'me' ? me : w === 'rv' ? rv : null; $('pastBox').hidden = !old; if (old) { $('pastP').textContent = pace(old.s / old.d * 1000); $('pastT').textContent = `${(old.d / 1000).toFixed(2)} km를 달린 평균 페이스`; }
+  $('withT').textContent = w === 'me' ? '지난번 기록 그대로 뜁니다.' : w === 'rv' ? `${rv.n || '친구'}의 기록 그대로 뜁니다.` : !me ? '1 km 넘게 달리면 지난번의 나와 뛸 수 있습니다.' : !rv ? '친한 친구는 기록 링크를 받으면 켜집니다.' : '고른 페이스로 함께 뜁니다.';
   const plan3 = feelPlan(runs(), S.feel, Date.now()); if (S.by === 'feel' && !plan3) { S.by = 'dist'; return ui(); } document.querySelector('[data-v=feel]').disabled = !plan3;
   $('distBox').hidden = S.by !== 'dist'; $('timeBox').hidden = S.by !== 'time'; $('feelBox').hidden = S.by !== 'feel';
-  $('byT').textContent = S.by === 'dist' ? '숫자를 눌러 직접 넣을 수 있습니다. 예: 3.5' + (plan3 ? '' : '. 세 번쯤 달리면 컨디션으로도 정할 수 있습니다.') : S.by === 'free' ? '페이스만 맞춰 뜁니다. 1 km마다 거리를 알려 줍니다. 끝내고 싶을 때 바로 종료하거나, "마지막 500 m"를 누르면 친구와 함께 마무리합니다.' : S.by === 'time' ? '시간에 맞춰 마지막 500 m를 알려 줍니다.' : `${plan3.least} km만 뛰어도 성공, ${plan3.dare} km에 도전합니다. 최근 기록에 맞춘 거리입니다.`;
-  const y = tally(); $('duelT').textContent = S.duel === 'on' ? `10분 넘게 달린 뒤 가끔 1분 승부를 걸고, 마지막 500 m에서는 결승선까지 겨룹니다. 심박수가 높거나 언덕, 밤에는 걸지 않습니다.${y.w + y.l ? ` 이번 달 ${y.w}승 ${y.l}패` : ''}` : '승부 없이 함께 뜁니다.';
+  $('byT').textContent = S.by === 'dist' ? plan3 ? '숫자를 누르면 직접 넣을 수 있습니다.' : '숫자를 누르면 직접 넣을 수 있습니다. 컨디션은 세 번쯤 달리면 켜집니다.' : S.by === 'free' ? '페이스만 맞춰 뛰고 1 km마다 거리를 알려 줍니다. 끝내고 싶을 때 종료하거나 "마지막 500 m"를 누르세요.' : S.by === 'time' ? '시간에 맞춰 마지막 500 m를 알려 줍니다.' : `${plan3.least} km만 뛰어도 성공, ${plan3.dare} km에 도전합니다. 최근 기록에 맞춘 거리입니다.`;
+  const y = tally(); $('duelT').textContent = S.duel === 'on' ? '10분 넘게 달리면 가끔 1분 승부를 걸고, 마지막 500 m는 결승선까지 겨룹니다. 심박수가 높거나 언덕, 밤에는 걸지 않습니다.' : '승부 없이 함께 뜁니다.'; $('tally').textContent = y.w + y.l ? `이번 달 ${y.w}승 ${y.l}패` : '';
   const paced = links.some(l => l.run);
   $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계가 없어도 됩니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
-  $('leadT').textContent = S.lead === 'soft' ? '많이 뒤처지면 친구가 돌아와 이끌어 줍니다. 그래도 힘들면 말로 알리고 목표를 조금 낮춥니다.' : '친구가 목표 페이스를 끝까지 그대로 지킵니다.';
-  const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); $('start').disabled = !ok; $('start').textContent = ok ? '같이 달리기' : S.mode === 'run' ? '휴대폰 위치를 켜 주세요' : paced ? '페이스 신호를 기다리는 중' : '페이스를 보내는 기기를 연결해 주세요';
+  $('leadT').textContent = S.lead === 'soft' ? '친구가 돌아와 이끌어 줍니다. 그래도 힘들면 목표를 조금 낮춥니다.' : '친구가 목표 페이스를 끝까지 그대로 지킵니다.';
+  const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); off = S.mode === 'run' && gpsId === null; $('start').disabled = !ok && !off; $('start').textContent = ok ? '같이 달리기' : off ? '위치 켜고 달리기' : S.mode === 'run' ? '위치를 찾는 중' : paced ? '페이스 신호를 기다리는 중' : '기기를 연결해 주세요';
   snd.goal = S.goal; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
 }
 $('setup').addEventListener('click', e => {
@@ -41,7 +43,7 @@ $('setup').addEventListener('click', e => {
   if (k) S[k] = d.v; if (d.g || d.m || d.n || d.b || k) ui();
 });
 // 거리 직접 입력. 쉼표로 쓴 소수점도 받는다
-const typed = () => { const v = parseFloat($('len').value.replace(',', '.')); if (Number.isFinite(v) && v > 0) S.len = Math.max(.5, Math.min(100, Math.round(v * 100) / 100)); };
+const typed = () => { const v = parseFloat($('len').value.replace(',', '.')); if (Number.isFinite(v) && v > 0) S.len = Math.max(.5, Math.min(100, Math.round(v * 100) / 100)); wide(); };
 $('len').onfocus = () => $('len').select(); $('len').oninput = typed; $('len').onchange = $('len').onblur = () => { typed(); $('len').value = S.len; ui(); }; $('len').onkeydown = e => { if (e.key === 'Enter') $('len').blur(); };
 
 // 심박수(0x180D)와 러닝 센서(0x1814)는 블루투스 표준이라 제조사와 상관없이 같은 방법으로 받는다
@@ -101,13 +103,14 @@ function follow(t) {
   if (watch.state === 3 && ran) finish();
 }
 $('ble').onclick = () => connect(false); $('any').onclick = () => connect(true);
+const gpsSay = (x, warn) => { $('gpsT').textContent = x; $('startT').textContent = warn ? x : ''; };
 $('gps').onclick = () => {
-  if (gpsId !== null) return; if (!navigator.geolocation) { $('gpsT').textContent = '이 브라우저는 위치를 지원하지 않습니다.'; return; }
-  $('gpsT').textContent = '위치를 찾는 중입니다.';
+  if (gpsId !== null) return; if (!navigator.geolocation) { gpsSay('이 브라우저는 위치를 지원하지 않습니다.', true); return; }
+  gpsSay('위치를 찾는 중입니다.');
   gpsId = navigator.geolocation.watchPosition(p => {
     const c = p.coords; fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed ?? null, alt: c.altitude ?? null, t: p.timestamp };
     if (tr && !demo && !watchRuns(Date.now())) tr.fix(fix); $('gps').textContent = '켜짐'; $('gpsT').textContent = `오차 약 ${Math.round(c.accuracy)} m`; if (!tr) ui();
-  }, e => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsId); gpsId = null; $('gpsT').textContent = '위치 사용이 거부됐습니다. 휴대폰 설정에서 이 브라우저의 위치를 허용해 주세요.'; } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }, e => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsId); gpsId = null; gpsSay('위치 사용이 거부됐습니다. 휴대폰 설정에서 이 브라우저의 위치를 허용해 주세요.', true); ui(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 };
 $('mot').onclick = async () => {
   if (cad) return; try {
@@ -130,15 +133,15 @@ function plan(isDemo) {
   return { ...o, past: past && new Past(past), who: S.with === 'rv' ? 'rv' : 'me', back, night, intro, duel: { on, final: on, edge: y.edge }, praise: () => facts()[0] };
 }
 const facts = () => { const t = Date.now(), a = runs(); return bud.log.facts({ d: tr.distance(t), s: tr.elapsed(t), best: Math.max(0, ...a.map(r => r.d)), last: a.at(-1) || null }); };
-const show = id => ['setup', 'run', 'done'].forEach(s => $(s).hidden = s !== id);
+const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : '#c5402a'; };
 async function begin(isDemo) {
   const b = $(isDemo ? 'demo' : 'start'), old = b.textContent; b.textContent = '소리 준비 중'; b.disabled = true;
   try { await snd.open(); } catch { b.textContent = '소리를 받지 못했습니다. 다시 누르세요'; b.disabled = false; return; }
   b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); const o = plan(isDemo); bud = new Buddy(o); night = !!o.night; snd.quiet = night; snd.strict = S.lead !== 'soft' || !!o.past; clearTimeout(cheer); snd.bags = {}; prev = t; gap = 2; beats = beatN = 0; auto = ran = false;
   if (!demo && !watchRuns(t) && fix && t - fix.t < 3000) tr.fix({ ...fix, t });
-  $('say').textContent = ''; $('pause').textContent = '일시정지'; $('tired').disabled = false; $('wrap').hidden = isDemo || S.by !== 'free' && S.by !== 'time'; $('tired').textContent = '오늘 힘들어'; $('end').textContent = '종료'; endAsk = 0; show('run'); snd.run(true); awake(); tick();
+  $('say').textContent = ''; $('dotF').textContent = o.past && o.who === 'me' ? '지난번' : '친구'; $('pause').textContent = '일시정지'; $('tired').disabled = false; $('wrap').hidden = isDemo || S.by !== 'free' && S.by !== 'time'; $('tired').textContent = '오늘 힘들어'; $('end').textContent = '종료'; endAsk = 0; show('run'); snd.run(true); awake(); tick();
 }
-$('start').onclick = () => begin(false); $('demo').onclick = () => begin(true);
+$('start').onclick = () => { if (S.mode === 'run' && gpsId === null && !watchRuns(Date.now())) { $('gps').onclick(); ui(); } else begin(false); }; $('demo').onclick = () => begin(true);
 
 function tick() {
   if (!tr) return; follow(Date.now()); if (!tr) return; const t = Date.now(), dt = Math.max(0, (t - prev) / 1000); prev = t; const going = tr.since !== null, el = tr.elapsed(t);
@@ -153,7 +156,8 @@ function tick() {
   }
   if (bud.metres) $('wrap').hidden = true;
   const w = watchRuns(t) && !demo ? watch.more : null, more = w ? [['상승 m', w.u], ['파워 W', w.w], ['칼로리', w.k]].filter(x => x[1] != null).map(x => [x[0], Math.round(x[1])]) : [];
-  $('nums').innerHTML = [['페이스', pace(tr.pace())], ['심박수', beat ?? '-'], ['거리 km', (mine / 1000).toFixed(2)], ['시간', clock(el)], ['평균 페이스', pace(tr.average(t))], ['케이던스', c || '-'], ...more].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join('');
+  $('nums').innerHTML = [['페이스', pace(tr.pace())], ['거리 km', (mine / 1000).toFixed(2)], ['시간', clock(el)], ['심박수', beat ?? '-'], ['평균 페이스', pace(tr.average(t))], ['케이던스', c || '-'], ...more].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join('');
+  const at = x => 50 + 40 * Math.tanh(x / 22); $('dotF').style.left = at(gap / 2) + '%'; $('dotM').style.left = at(-gap / 2) + '%'; $('run').classList.toggle('race', bud.duel.racing);
   const a = Math.abs(gap); $('where').textContent = a < 1.5 ? '바로 옆' : (gap > 0 ? '앞 ' : '뒤 ') + Math.round(a) + ' m';
   $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? '멈춤' : demo ? '미리 듣기' : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : bud.duel.racing ? bud.duel.phase === 'sprint' ? '결승선 승부' : `승부 ${Math.max(0, Math.ceil(DUEL.len - el + bud.duel.at))}초` : bud.metres && mine > bud.metres ? `보너스 ${((mine - bud.metres) / 1000).toFixed(2)} km` : bud.open && bud.metres ? `마무리까지 ${Math.ceil((bud.metres - mine) / 10) * 10} m` : bud.tired ? '편하게 달리는 중' : bud.mode === 'stop' ? '잠깐 멈춤' : bud.mode === 'walk' ? '같이 걷는 중' : !bud.past && fr.goal !== S.goal ? `지금 목표 ${pace(fr.goal)}` : '';
 }
@@ -173,10 +177,10 @@ function finish() {
   const ok = !demo && d >= 500 && s > 60, f = ok ? facts() : [], du = bud.duel, y = tally(), end = bud.doneGap ?? gap, who = bud.past ? S.with === 'me' ? '지난번의 나' : rival()?.n || '친한 친구' : '친구'; done = ok ? { at: t, d: Math.round(d), s: Math.round(s), h: beatN ? Math.round(beats / beatN) : null, max: S.max, p: bud.log.p.slice() } : null;
   if (!demo && (du.won || du.lost)) put('duel', { m: y.m, w: y.w + du.won, l: y.l + du.lost, edge: du.edge, last: du.last });
   if (ok) { put('runs', [...runs(), done].slice(-20)); if (!spoke) cheer = setTimeout(() => snd.say(f[0]), 700); } spoke = false;
-  $('praise').textContent = ''; for (const k of f.slice(0, 3)) { const e = document.createElement('p'); e.className = 'praise'; e.textContent = PRAISE[k]; $('praise').append(e); }
+  $('total').textContent = (d / 1000).toFixed(2) + ' km'; $('dotF').textContent = '친구'; $('praise').textContent = ''; for (const k of f.slice(0, 3)) { const e = document.createElement('p'); e.className = 'praise'; e.textContent = PRAISE[k]; $('praise').append(e); }
   $('vow').hidden = $('vow').previousElementSibling.hidden = !ok; $('shareBox').hidden = !ok || done.p.length < 5; $('vowT').textContent = $('shareT').textContent = ''; $('me').value = get('name', '');
   $('res').textContent = d < 50 ? '기록할 만큼 달리지 않았습니다.' : end > 1.5 ? `${who}${/나$|친구$/.test(who) ? '가' : ' 님이'} ${Math.round(end)} m 앞에서 끝났습니다.` : end < -1.5 ? `${who}${/나$|친구$/.test(who) ? '' : ' 님'}보다 ${Math.round(-end)} m 앞서 끝냈습니다.` : '나란히 끝냈습니다.';
-  $('sum').innerHTML = [['거리', (d / 1000).toFixed(2) + ' km'], ['시간', clock(s)], ['평균 페이스', pace(tr.average(t))], ['평균 심박수', beatN ? Math.round(beats / beatN) : '-'], ...(bud.past ? [] : [['목표 페이스', bud.friend.goal !== S.goal ? `${pace(S.goal)} → ${pace(bud.friend.goal)}` : pace(S.goal)]]), ...(bud.least ? [['오늘 약속', d >= bud.metres ? `${bud.metres / 1000} km 도전 성공` : d >= bud.least ? `${bud.least / 1000} km 성공` : `${bud.least / 1000} km`]] : []), ...(bud.metres && d > bud.metres + 50 ? [['보너스', ((d - bud.metres) / 1000).toFixed(2) + ' km']] : []), ...(du.won || du.lost ? [['오늘 승부', `${du.won}승 ${du.lost}패`], ...(demo ? [] : [['이번 달 전적', `${y.w + du.won}승 ${y.l + du.lost}패`]])] : [])].map(r => `<div class="line"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  $('sum').innerHTML = [['시간', clock(s)], ['평균 페이스', pace(tr.average(t))], ['평균 심박수', beatN ? Math.round(beats / beatN) : '-'], ...(bud.past ? [] : [['목표 페이스', bud.friend.goal !== S.goal ? `${pace(S.goal)} → ${pace(bud.friend.goal)}` : pace(S.goal)]]), ...(bud.least ? [['오늘 약속', d >= bud.metres ? `${bud.metres / 1000} km 도전 성공` : d >= bud.least ? `${bud.least / 1000} km 성공` : `${bud.least / 1000} km`]] : []), ...(bud.metres && d > bud.metres + 50 ? [['보너스', ((d - bud.metres) / 1000).toFixed(2) + ' km']] : []), ...(du.won || du.lost ? [['오늘 승부', `${du.won}승 ${du.lost}패`], ...(demo ? [] : [['이번 달 전적', `${y.w + du.won}승 ${y.l + du.lost}패`]])] : [])].map(r => `<div class="line"><span>${r[0]}</span><b>${r[1]}</b></div>`).join('');
   tr = null; demo = false; lock?.release?.().catch(() => {}); show('done');
 }
 $('vow').onclick = e => {
