@@ -1,29 +1,37 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
 class FriendSound {
   constructor() { this.gap = 3; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 172; this.effort = 0; this.foot = 0; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; }
+  // 반대쪽 귀만 줄인다. 두 귀 소리를 섞지 않아야 귀에 닿는 시간 차이(바이노럴)가 산다. v: -1 왼쪽 ~ 1 오른쪽
+  ears() {
+    const ac = this.ac, s = ac.createChannelSplitter(2), m = ac.createChannelMerger(2), l = ac.createGain(), r = ac.createGain();
+    s.connect(l, 0); s.connect(r, 1); l.connect(m, 0, 0); r.connect(m, 0, 1);
+    return { in: s, out: m, set: (v, t) => { l.gain.setTargetAtTime(v > 0 ? 1 - v : 1, t, .1); r.gain.setTargetAtTime(v < 0 ? 1 + v : 1, t, .1); } };
+  }
   async open() { // 버튼을 누른 순간에 불러야 아이폰에서 소리가 난다
     if (this.ac) { this.ac.resume(); return this.loading; }
     const ac = this.ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
     const G = () => ac.createGain(), P = () => { const p = ac.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; return p; };
     this.out = ac.createDynamicsCompressor(); this.out.threshold.value = -10; this.out.connect(ac.destination);
     this.duck = G(); this.bus = G(); this.bus.gain.value = 0; this.duck.connect(this.bus); this.bus.connect(this.out);
-    this.low = ac.createBiquadFilter(); this.low.type = 'lowpass'; this.pan = P(); this.lean = ac.createStereoPanner(); this.lean.connect(this.duck);
+    this.low = ac.createBiquadFilter(); this.low.type = 'lowpass'; this.pan = P(); this.lean = this.ears(); this.lean.out.connect(this.duck);
+    this.dull = ac.createBiquadFilter(); this.dull.type = 'highshelf'; this.dull.frequency.value = 3000; this.low.connect(this.dull);
     this.tone = ac.createBiquadFilter(); this.tone.type = 'highshelf'; this.tone.frequency.value = 3500; this.breath = G(); this.breath.gain.value = 0; this.breath.connect(this.tone); this.talk = G(); this.talk.connect(this.tone);
-    this.headPan = P(); this.headLean = ac.createStereoPanner(); this.headLean.connect(this.out); this.route();
+    this.headPan = P(); this.headLean = this.ears(); this.headLean.out.connect(this.out); this.route();
     this.loading = Promise.all(['sounds.json', 'sfx.mp3', 'f.mp3', 'm.mp3'].map(async (n, i) => { const r = await fetch(n); if (!r.ok) throw Error(n); return i ? new Promise((ok, no) => r.arrayBuffer().then(b => { ac.decodeAudioData(b, ok, no)?.catch(() => {}); }, no)) : r.json(); }))
       .then(([j, sfx, f, m]) => { this.map = j; this.buf = { sfx, f, m }; this.ready = true; });
     this.timer = setInterval(() => this.tick(), 40); return this.loading;
   }
   route() {
-    if (!this.ac) return; for (const n of [this.low, this.pan, this.tone, this.headPan]) n.disconnect();
-    if (this.ear === 'one') { this.low.connect(this.duck); this.tone.connect(this.out); } else { this.low.connect(this.pan); this.pan.connect(this.lean); this.tone.connect(this.headPan); this.headPan.connect(this.headLean); }
+    if (!this.ac) return; for (const n of [this.dull, this.pan, this.tone, this.headPan]) n.disconnect();
+    if (this.ear === 'one') { this.dull.connect(this.duck); this.tone.connect(this.out); } else { this.dull.connect(this.pan); this.pan.connect(this.lean.in); this.tone.connect(this.headPan); this.headPan.connect(this.headLean.in); }
   }
   run(on) { this.on = on; if (this.ac) { this.nextStep = this.ac.currentTime + .1; this.bus.gain.setTargetAtTime(on ? 1 : 0, this.ac.currentTime, .15); if (!on) this.hush(); } }
   place() {
-    const a = Math.abs(this.gap), t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), x = this.side * 1.1, z = -this.gap;
-    for (const [p, y] of [[this.pan, -1.5], [this.headPan, 0]]) if (p.positionX) { set(p.positionX, x); set(p.positionY, y); set(p.positionZ, z); } else p.setPosition(x, y, z);
-    set(this.lean.pan, this.side * .55 / (1 + a / 4)); set(this.headLean.pan, this.side * .3 / (1 + a / 6)); set(this.tone.gain, z > .8 ? -7 : 0);
-    set(this.low.frequency, Math.max(1100, 12000 / (1 + a / 5))); set(this.breath.gain, this.gap < 1.5 ? 1.5 / (1 + Math.max(0, a - .5) / 3.5) : 0); set(this.talk.gain, 1.15 / (1 + a / 28));
+    const a = Math.abs(this.gap), t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), z = -this.gap, x = this.side * (1.1 + Math.min(2, a * .2)); // 멀어져도 옆 방향이 남게 조금 벌린다
+    const back = Math.max(0, Math.min(1, (z - .2) / 1.5)), front = Math.max(0, Math.min(1, -z / 2)); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
+    for (const [p, y] of [[this.pan, -.8], [this.headPan, 0]]) if (p.positionX) { set(p.positionX, x); set(p.positionY, y); set(p.positionZ, z); } else p.setPosition(x, y, z);
+    this.lean.set(this.side * .6 / (1 + a / 5), t); this.headLean.set(this.side * .5 / (1 + a / 6), t); set(this.tone.gain, 2 * front - 9 * back); set(this.dull.gain, 2 * front - 8 * back);
+    set(this.low.frequency, Math.max(1100, 12000 / (1 + a / 5))); set(this.breath.gain, this.gap < 1.5 ? 1.2 / (1 + Math.max(0, a - .5) / 3.5) : 0); set(this.talk.gain, 1.15 / (1 + a / 28));
   }
   clip(buf, [at, len], t, gain, rate, dest) { const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(dest); s.start(t, at, len); return s; }
   one(a) { return a[Math.floor(Math.random() * a.length)]; }
