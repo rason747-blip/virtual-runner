@@ -5,18 +5,24 @@ permissions: { contents: write }
 concurrency: { group: ios, cancel-in-progress: true }
 jobs:
   build:
-    runs-on: macos-15-intel
+    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15-intel, macos-26] } } # 맥 서버가 붐벼 여러 곳에 줄을 서고 먼저 된 것을 쓴다
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: brew install xcodegen && cd ios && xcodegen
+      - name: 이미 다른 서버가 끝냈는지 보기
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: if gh release view ios-test --json assets -q '.assets[].name' 2>/dev/null | grep -q "built-$GITHUB_SHA"; then echo SKIP=1 >> $GITHUB_ENV; fi
+      - if: env.SKIP != '1'
+        run: brew install xcodegen && cd ios && xcodegen
       - name: 아이폰용 파일 만들기
+        if: env.SKIP != '1'
         run: |
           set -o pipefail; mkdir -p out; cd ios
           xcodebuild -project RunFriend.xcodeproj -scheme RunFriend -configuration Release -sdk iphoneos -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build 2>&1 | tee ../out/build.txt | grep -E "error:|warning: .*swift|BUILD" || true
-          mkdir Payload; cp -R dd/Build/Products/Release-iphoneos/RunFriend.app Payload/; zip -qry ../out/RunFriend.ipa Payload
+          mkdir Payload; cp -R dd/Build/Products/Release-iphoneos/RunFriend.app Payload/; zip -qry ../out/RunFriend.ipa Payload; echo ${{ matrix.os }} > ../out/built-$GITHUB_SHA.txt
       - name: 가상 아이폰에서 시험
-        if: always()
+        if: always() && env.SKIP != '1'
         timeout-minutes: 20
         run: |
           set -x; cd ios; ID=app.runfriend.ios
@@ -30,7 +36,7 @@ jobs:
           cp "$(xcrun simctl get_app_container $D $ID data)/Documents/log.txt" ../out/log.txt; cat ../out/log.txt
           cp ~/Library/Logs/DiagnosticReports/RunFriend* ../out/ 2>/dev/null || true
       - name: 올리기
-        if: always()
+        if: always() && env.SKIP != '1'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cd out; ls -la; tail -c 60000 build.txt > b && mv b build.txt; tail -c 60000 sim.txt > s && mv s sim.txt
