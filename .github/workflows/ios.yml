@@ -1,6 +1,6 @@
 name: 아이폰 앱
 on:
-  push: { branches: [main], paths: ["ios/**", ".github/workflows/ios.yml"] }
+  push: { branches: [main], paths: ["ios/**", "friend/**", ".github/workflows/ios.yml"] }
 permissions: { contents: write }
 concurrency: { group: ios, cancel-in-progress: true }
 jobs:

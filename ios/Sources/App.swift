@@ -18,7 +18,7 @@ final class Files: NSObject, WKURLSchemeHandler {
         guard let u = task.request.url, let f = Files.url(String(u.path.dropFirst())), var d = try? Data(contentsOf: f) else { task.didFailWithError(URLError(.fileDoesNotExist)); return }
         let type = ["html": "text/html", "css": "text/css", "js": "text/javascript", "woff2": "font/woff2"][f.pathExtension] ?? "application/octet-stream"
         if f.lastPathComponent == "index.html", var s = String(data: d, encoding: .utf8) { // 판단 코드는 화면이 아니라 Brain 에서 돌린다
-            s = s.replacingOccurrences(of: "<script[^>]*></script>", with: "", options: .regularExpression).replacingOccurrences(of: "</body>", with: "<script src=\"mirror.js\"></script></body>"); d = Data(s.utf8)
+            s = s.replacingOccurrences(of: "<script[^>]*></script>", with: "", options: .regularExpression).replacingOccurrences(of: "</body>", with: "<script src=\"mirror.js\"></script><script src=\"dial.js\"></script></body>"); d = Data(s.utf8)
         }
         task.didReceive(HTTPURLResponse(url: u, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": type, "Content-Length": String(d.count), "Access-Control-Allow-Origin": "*"])!)
         task.didReceive(d); task.didFinish()

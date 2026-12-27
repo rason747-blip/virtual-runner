@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'), fs = require('fs'), vm = require('vm'), http = require('http'), path = require('path');
 const F = path.join(__dirname, '../../friend/'), J = path.join(__dirname, '../js/'), OUT = process.argv[2];
 const srv = http.createServer((q, r) => { let f = q.url.slice(1).split('?')[0] || 'index.html'; f = [F + f, J + f].find(x => fs.existsSync(x)); if (!f) { r.statusCode = 404; return r.end(); }
-  let d = fs.readFileSync(f); if (f.endsWith('.html')) d = String(d).replace(/<script[^>]*><\/script>/g, '').replace('</body>', '<script src="mirror.js"></script></body>');
+  let d = fs.readFileSync(f); if (f.endsWith('.html')) d = String(d).replace(/<script[^>]*><\/script>/g, '').replace('</body>', '<script src="mirror.js"></script><script src="dial.js"></script></body>');
   r.setHeader('content-type', { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.woff2': 'font/woff2' }[path.extname(f)] || ''); r.end(d); }).listen(8195);
 (async () => {
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await c.newPage(), bad = [], logs = [], says = [], box = JSON.parse(process.env.BOX || '{}'); let posts = 0, shots = 0, talk = 0, T = Date.now(), gps = false, last, voice = '', failVoice = false;
@@ -20,6 +20,7 @@ const srv = http.createServer((q, r) => { let f = q.url.slice(1).split('?')[0] |
   ok('첫 화면 ' + await tx('goal'), await tx('goal') === '5\'30"'); ok('시계 부분 숨김', !await p.isVisible('#ble'));
   await p.click('.big [data-g="-5"]'); await settle(); ok('페이스 바꾸기 ' + await tx('goal'), await tx('goal') === '5\'25"'); await p.click('.big [data-g="5"]');
   await p.click('#len'); await p.keyboard.type('3,5'); await p.keyboard.press('Enter'); await settle(); ok('거리 직접 입력 ' + await p.inputValue('#len'), await p.inputValue('#len') === '3.5' && JSON.parse(box.friend).len === 3.5);
+  await p.waitForTimeout(500); { const r = await p.locator('.dial[data-of=goal]').boundingBox(); await p.mouse.move(200, r.y + 20); await p.mouse.down(); for (let i = 1; i <= 8; i++) { await p.mouse.move(200 + i * 6.5, r.y + 20); await p.waitForTimeout(20); } await p.mouse.up(); await p.waitForTimeout(500); ok('앱에서 줄자 밀기 ' + await tx('goal'), await tx('goal') === '5\'50"'); for (let i = 0; i < 4; i++) await p.click('.big [data-g="-5"]'); await settle(); ok('버튼으로 되돌리기 ' + await tx('goal'), await tx('goal') === '5\'30"'); }
   await p.click('#look summary'); await p.click('[data-v=m]'); await settle(); ok('목소리 고르기', await p.getAttribute('[data-v=m]', 'aria-pressed') === 'true'); await p.click('[data-v=f]');
   await p.click('#start'); await settle(); ok('위치 켜기', gps); await run(3, 0); ok('시작 버튼 ' + await tx('start'), await tx('start') === '같이 달리기');
   await p.click('#start'); await settle(); await run(60, 2.9); ok('달리는 화면 ' + await tx('where') + ' / ' + await tx('say'), await p.isVisible('#run') && says.length > 0 && shots > 5 && voice === 'f'); await shot('2'); ok('소리 값 ' + last.map(v => typeof v === 'number' ? v.toFixed(1) : v), last.length === 9 && last[3] === true && last[8] === true);

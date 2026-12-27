@@ -1,0 +1,30 @@
+// 줄자처럼 밀어서 맞추는 눈금. 값은 app.js 가 갖고 있고, 여기서는 버튼을 누르거나 숫자를 넣어 알린다
+(() => {
+  const $ = i => document.getElementById(i), GAP = 13, mmss = s => Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0');
+  const KIND = { // 왼쪽 끝 값, 한 칸, 칸 수, 큰 눈금 간격, 이름표
+    goal: { from: 600, step: -5, n: 85, big: 6, name: mmss, read: () => { const m = /(\d+)'(\d+)/.exec($('goal').textContent); return m ? m[1] * 60 + +m[2] : NaN; }, less: '[data-g="5"]', more: '[data-g="-5"]' },
+    len: { from: .5, step: .5, n: 85, big: 4, off: 1, name: v => v, read: () => parseFloat($('len').value), put: v => { const e = $('len'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } },
+    mins: { from: 10, step: 5, n: 59, big: 4, name: v => v, read: () => +$('mins').textContent, less: '[data-n="-5"]', more: '[data-n="5"]' },
+    max: { from: 100, step: 5, n: 23, big: 4, name: v => v, read: () => +$('max').textContent, less: '[data-b="-5"]', more: '[data-b="5"]' }
+  };
+  const all = [...document.querySelectorAll('.dial')].map(e => {
+    const k = KIND[e.dataset.of], tape = document.createElement('div'), d = { e, k, at: -1, live: false, held: false, last: 0 }; tape.className = 'tape'; tape.style.width = `calc(50% + ${(k.n - 1) * GAP}px)`; e.setAttribute('aria-hidden', 'true');
+    let h = ''; for (let i = 0; i < k.n; i++) { const b = (i - (k.off || 0)) % k.big === 0; h += `<i style="--i:${i}"${b ? ' class="b"' : ''}>${b ? k.name(k.from + i * k.step) : ''}</i>`; } tape.innerHTML = h; e.append(tape);
+    const hold = v => () => { d.held = v; d.last = Date.now(); if (v) d.live = true; };
+    for (const t of ['touchstart', 'pointerdown']) e.addEventListener(t, hold(true), { passive: true }); for (const t of ['touchend', 'touchcancel']) e.addEventListener(t, hold(false), { passive: true });
+    e.addEventListener('wheel', () => { d.live = true; d.last = Date.now(); }, { passive: true });
+    // 마우스로 끌기
+    let x = null; e.addEventListener('pointerdown', v => { if (v.pointerType === 'mouse') { x = v.clientX + e.scrollLeft; e.setPointerCapture(v.pointerId); } }); e.addEventListener('pointermove', v => { if (x !== null) e.scrollLeft = x - v.clientX; }); for (const t of ['pointerup', 'pointercancel']) e.addEventListener(t, v => { if (v.pointerType === 'mouse') { x = null; hold(false)(); } });
+    e.addEventListener('scroll', () => {
+      if (!d.live) return; d.last = Date.now(); const i = Math.max(0, Math.min(k.n - 1, Math.round(e.scrollLeft / GAP))); if (i === d.at) return;
+      if (k.put) k.put(k.from + i * k.step); else for (let c = Math.abs(i - d.at); c--;) document.querySelector(i > d.at ? k.more : k.less).click(); d.at = i;
+    }, { passive: true });
+    return d;
+  });
+  const sync = () => { for (const d of all) {
+    if (!d.e.clientWidth) { d.at = -1; continue; } const v = d.k.read(); if (!Number.isFinite(v)) continue; const t = Math.max(0, Math.min(d.k.n - 1, (v - d.k.from) / d.k.step));
+    if (d.live) { if (d.held || Date.now() - d.last < 140) continue; d.live = false; d.at = Math.round(t); if (d.k.put) $('len').dispatchEvent(new Event('change', { bubbles: true })); d.e.scrollTo({ left: d.at * GAP, behavior: 'smooth' }); d.last = Date.now(); continue; } // 손을 떼면 가까운 눈금에 멈춘다
+    if (Date.now() - d.last < 400) continue; if (Math.abs(d.e.scrollLeft - t * GAP) > 1) d.e.scrollTo({ left: t * GAP, behavior: d.at < 0 ? 'auto' : 'smooth' }); d.at = Math.round(t);
+  } };
+  setInterval(sync, 100); sync();
+})();

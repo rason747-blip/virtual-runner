@@ -3,23 +3,22 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head><body>
 <section id="setup">
 <header class="track">
-<svg class="lanes" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#fff6ee" stroke-width="2.5"><circle cx="430" cy="430" r="130"/><circle cx="430" cy="430" r="190"/><circle cx="430" cy="430" r="250"/><circle cx="430" cy="430" r="310"/><circle cx="430" cy="430" r="370"/><circle cx="430" cy="430" r="430"/><circle cx="430" cy="430" r="490"/></g></svg>
 <h1>같이 뛰는 친구</h1>
 <p id="hello" class="note" hidden></p>
 <div class="seg" data-k="with" role="group" aria-label="누구와 달릴까요"><button data-v="pace">페이스 친구</button><button data-v="me">지난번의 나</button><button data-v="rv">친한 친구</button></div>
-<div id="paceBox" class="big"><button data-g="5" aria-label="5초 느리게">−</button><div><output id="goal" class="num"></output><span>1km 페이스</span></div><button data-g="-5" aria-label="5초 빠르게">+</button></div>
-<div id="pastBox" class="big one" hidden><div><output id="pastP" class="num"></output><span id="pastT"></span></div></div>
+<div id="paceBox" class="big"><div><span>1km 페이스</span><output id="goal" class="num"></output></div><div class="dial" data-of="goal"></div><div class="ends"><button data-g="5" aria-label="5초 느리게">느리게</button><button data-g="-5" aria-label="5초 빠르게">빠르게</button></div></div>
+<div id="pastBox" class="big" hidden><div><span id="pastT"></span><output id="pastP" class="num"></output></div></div>
 <p id="withT"></p>
 </header>
 <main>
 <h2>얼마나 달릴까요</h2>
 <div class="seg" data-k="by" role="group" aria-label="얼마나 달릴까요"><button data-v="dist">거리</button><button data-v="time">시간</button><button data-v="feel">컨디션</button><button data-v="free">자유</button></div>
-<div class="step" id="distBox"><button data-m="-1" aria-label="1km 줄이기">−</button><label><input id="len" class="num" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="오늘 거리, km"><b>km</b></label><button data-m="1" aria-label="1km 늘리기">+</button></div>
-<div class="step" id="timeBox"><button data-n="-5" aria-label="5분 줄이기">−</button><label><output id="mins" class="num"></output><b>분</b></label><button data-n="5" aria-label="5분 늘리기">+</button></div>
+<div class="step" id="distBox"><label><input id="len" class="num" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="오늘 거리, km"><b>km</b></label><div class="dial" data-of="len"></div><div class="ends"><button data-m="-1" aria-label="1km 줄이기">짧게</button><button data-m="1" aria-label="1km 늘리기">길게</button></div></div>
+<div class="step" id="timeBox"><label><output id="mins" class="num"></output><b>분</b></label><div class="dial" data-of="mins"></div><div class="ends"><button data-n="-5" aria-label="5분 줄이기">짧게</button><button data-n="5" aria-label="5분 늘리기">길게</button></div></div>
 <div class="seg" id="feelBox" data-k="feel" role="group" aria-label="오늘 컨디션"><button data-v="light">가볍게</button><button data-v="normal">보통</button><button data-v="long">길게</button></div>
 <p class="dim" id="byT"></p>
 <div id="leadBox">
@@ -30,7 +29,7 @@
 <div class="seg" data-k="duel" role="group" aria-label="승부"><button data-v="on">가끔 걸기</button><button data-v="off">안 하기</button></div>
 <p class="dim" id="duelT"></p>
 </div>
-<div class="line"><div><h2>쉬어 갈 심박수</h2><p>이보다 높으면 친구가 속도를 늦춥니다.</p></div><div class="mini"><button data-b="-5" aria-label="5 낮추기">−</button><output id="max" class="num"></output><button data-b="5" aria-label="5 높이기">+</button></div></div>
+<h2>쉬어 갈 심박수</h2><div class="step"><label><output id="max" class="num"></output><b>bpm</b></label><div class="dial" data-of="max"></div><div class="ends"><button data-b="-5" aria-label="5 낮추기">낮게</button><button data-b="5" aria-label="5 높이기">높게</button></div></div><p class="dim">이보다 높으면 친구가 속도를 늦춥니다.</p>
 
 <details class="more" id="gear"><summary>시계와 기기 연결</summary>
 <h2>페이스를 재는 방법</h2><div class="seg" data-k="mode" role="group" aria-label="페이스를 재는 방법"><button data-v="run">휴대폰 위치</button><button data-v="virtual">시계나 센서</button></div>
@@ -66,12 +65,11 @@
 <div class="acts"><div class="row"><button id="tired">오늘 힘들어</button><button id="wrap" hidden>마지막 500 m</button><button id="lockB">터치 잠금</button></div><div class="row"><button id="pause">일시정지</button><button id="end">종료</button></div></div>
 </section>
 <section id="done" hidden>
-<header class="track"><svg class="lanes" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="#fff6ee" stroke-width="2.5"><path d="M-10 40H410M-10 92H410M-10 144H410M-10 196H410M-10 248H410"/></g></svg>
-<h1>달리기 완료</h1><p class="big one"><span class="num" id="total"></span></p><p id="res"></p></header>
+<header class="track"><h1>달리기 완료</h1><p class="big"><output class="num" id="total"></output></p><p id="res"></p></header>
 <main><div id="praise"></div><div id="sum"></div>
-<h2>다음 달리기 약속</h2><div class="two" id="vow"><button data-w="same">같은 거리 한 번 더</button><button data-w="far">0.5 km 더</button><button data-w="fast">1km를 5초 빠르게</button><button data-w="none">다음에 정하기</button></div><p class="dim" id="vowT" role="status"></p>
+<h2>다음 달리기 약속</h2><div class="list" id="vow"><button data-w="same">같은 거리 한 번 더</button><button data-w="far">0.5 km 더</button><button data-w="fast">1km를 5초 빠르게</button><button data-w="none">다음에 정하기</button></div><p class="dim" id="vowT" role="status"></p>
 <div id="shareBox"><h2>친한 친구와 겨루기</h2><p class="dim">링크를 받은 친구는 내 기록과 함께 달릴 수 있습니다. 이름, 거리, 구간별 시간만 담고 위치는 담지 않습니다.</p><label for="me">내 이름(선택)</label><input id="me" maxlength="12" autocomplete="nickname"><button id="share">기록 링크 보내기</button><p class="dim" id="shareT" role="status"></p></div></main>
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=9"></script><script src="game.js?v=9"></script><script src="buddy.js?v=9"></script><script src="sound.js?v=9"></script><script src="app.js?v=9"></script></body></html>
+<script src="tracker.js?v=10"></script><script src="game.js?v=10"></script><script src="buddy.js?v=10"></script><script src="sound.js?v=10"></script><script src="app.js?v=10"></script><script src="dial.js?v=10"></script></body></html>
