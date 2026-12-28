@@ -1,6 +1,6 @@
 // 가상 러너로 친구의 판단을 시험한다. node test/friend.test.js [무작위 러너 수]
 const fs = require('fs'), dir = __dirname + '/../friend/';
-const { Tracker, Heart, Buddy, Past, Log, Share, Duel, feelPlan } = new Function(['tracker.js', 'game.js', 'buddy.js'].map(f => fs.readFileSync(dir + f, 'utf8')).join('\n') + '\nreturn { Tracker, Heart, Buddy, Past, Log, Share, Duel, feelPlan };')();
+const { Tracker, Heart, Buddy, Past, Log, Share, Duel, feelPlan, Feel } = new Function(['tracker.js', 'game.js', 'buddy.js'].map(f => fs.readFileSync(dir + f, 'utf8')).join('\n') + '\nreturn { Tracker, Heart, Buddy, Past, Log, Share, Duel, feelPlan, Feel };')();
 const pace = p => Math.floor(p / 60) + ':' + String(Math.round(p % 60)).padStart(2, '0');
 
 // o: goal 목표, can 편하게 낼 수 있는 페이스, follow 친구를 따라가려는 정도 0~1, act(t) → {v 속도 배율, stop, walk, dark 신호 끊김, grade 경사, beat 심박 오류}
@@ -161,4 +161,10 @@ console.log(`승부 ${all}번 중 이긴 비율 ${(won / all * 100).toFixed(0)}%
   ok.push(y.n === '민수', y.p[49] === 1700, Share.open('') === null, Share.open('abc') === null, Share.open(Share.pack({ ...g, p: g.p.map(v => v / 10) })) === null, Share.open(btoa('["<b>",1,1,[]]')) === null, x.length < 400);
   const l = new Log(); for (let t = 0; t <= 1800; t++) l.add(t, t < 900 ? t * 2.8 : 2520 + (t - 900) * 3.2); ok.push(l.p.length === 54, l.facts({ d: 5400, s: 1800, best: 5000, last: { d: 5000, s: 1900 } }).join() === 'plong,pfast,pneg,pstop', new Log().facts({ d: 300, s: 200 }).join() === 'pbase');
   console.log('기록과 링크', ok.every(Boolean) ? '통과' : '실패 ' + ok); if (!ok.every(Boolean)) bad++; }
+// 소리의 느낌: 발맞춤, 고요, 추월
+{ const go = (path, sec, o = {}) => { const f = new Feel(), r = []; for (let i = 0; i < sec * 4; i++) { const t = i / 4, g = path(t); f.step(.25, g, typeof o === 'function' ? o(t) : o); r.push({ t, g, at: f.at, warm: f.warm, calm: f.calm, pass: f.pass }); } return r; }, at = (r, t) => r[t * 4], passes = r => r.filter((x, i) => x.pass > 0 && !(r[i - 1]?.pass > 0)).length, jump = r => Math.max(...r.slice(1).map((x, i) => Math.abs(x.at - r[i].at)));
+  const beside = go(t => .7 + .5 * Math.sin(t / 7), 900), cool = go(t => t < 300 ? .7 : Math.min(12, .7 + (t - 300) * .4), 340), over = go(t => 8 - t * .4, 60), taken = go(t => -8 + t * .4, 60), waver = go(t => .3 + 1.2 * Math.sin(t / 9), 900), race = go(() => .7, 600, { busy: true }), join = go(t => Math.max(.7, 10 - t * .4), 200);
+  const ok = { '발맞춤이 차오름': at(beside, 60).warm > .2 && at(beside, 60).warm < .3 && at(beside, 250).warm === 1, '떨어지면 식음': at(cool, 330).warm < .02, '처음 2분은 숨소리 그대로': at(beside, 140).calm === 0, '고요해짐': at(beside, 280).calm > .95, '다시 돌아옴': at(beside, 350).calm < .05, '떨어지면 숨소리가 바로 살아남': at(cool, 315).calm < .1, '승부에는 고요 없음': race.every(x => !x.calm),
+    '앞지르기 한 번': passes(over) === 1, '추월당하기 한 번': passes(taken) === 1, '옆에서 흔들리면 추월 아님': !passes(waver), '따라붙기만 하면 추월 아님': !passes(join), '스친 뒤 뒤로': over.find(x => x.t > 19 && x.pass === 0 && x.g < -.4).at < -1.5, '실제 자리와 가까움': [over, taken, waver, join, beside].every(r => r.every(x => Math.abs(x.at - x.g) < 2.6)), '곧 같아짐': Math.abs(at(over, 59).at - at(over, 59).g) < .1 && Math.abs(at(join, 199).at - .7) < .25, '갑자기 튀지 않음': [over, taken, waver, join].every(r => jump(r) < .75) };
+  const no = Object.keys(ok).filter(k => !ok[k]); console.log('소리의 느낌', no.length ? '실패 ' + no : '통과'); if (no.length) { bad++; console.log(jump(over), jump(taken), over.filter(x => x.t > 16 && x.t < 26).map(x => x.g.toFixed(1) + '/' + x.at.toFixed(1)).join(' ')); } }
 const pass = !bad && !fails.length && stat.wrong <= stat.able * .05; console.log(pass ? '통과' : '실패'); process.exit(pass ? 0 : 1);

@@ -3,13 +3,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head><body>
 <section id="setup">
 <header class="track">
 <h1>같이 뛰는 친구</h1>
 <p id="hello" class="note" hidden></p>
 <div class="seg" data-k="train" role="group" aria-label="어떤 훈련을 할까요"><button data-v="pace">페이스</button><button data-v="build">빌드업</button><button data-v="int">인터벌</button></div>
+<p id="trainT" class="how"></p>
 <div class="seg" id="withBox" data-k="with" role="group" aria-label="누구와 달릴까요"><button data-v="pace">페이스 친구</button><button data-v="me">지난번의 나</button><button data-v="rv">친한 친구</button></div>
 <div id="paceBox" class="big"><div><span id="goalT">1km 페이스</span><output id="goal" class="num"></output><input class="num" data-set="goal" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="1km 페이스 직접 입력" hidden></div><div class="dial" data-of="goal"></div><div class="ends"><button data-g="5" aria-label="5초 느리게">느리게</button><button data-g="-5" aria-label="5초 빠르게">빠르게</button></div></div>
 <div id="pastBox" class="big" hidden><div><span id="pastT"></span><output id="pastP" class="num"></output></div></div>
@@ -72,7 +73,7 @@
 <div id="fitBox"><h2>내 귀에 맞추기</h2><div class="seg" data-k="fit" role="group" aria-label="내 귀에 맞추기"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
 <p class="dim" id="fitT">이어폰을 양쪽 다 끼고 번호를 하나씩 누르세요. 친구가 뒤에서 와서 오른쪽을 지나 앞으로 갑니다. 그 움직임이 가장 또렷한 번호가 내 귀에 맞는 번호입니다.</p></div>
 </details>
-<p class="dim foot">화면이 꺼지면 측정과 소리가 멈춥니다. 주머니에 넣을 때는 터치 잠금을 쓰세요. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(MentalSanityOff, Kuroseishin, UncleSigmund)입니다. 귀 울림 자료는 SADIE(University of York, Google)와 IRCAM Listen입니다.</p>
+<p class="dim foot">화면이 꺼지면 측정과 소리가 멈춥니다. 주머니에 넣을 때는 터치 잠금을 쓰세요. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(MentalSanityOff, Ryding, soundmary, Kuroseishin, UncleSigmund)입니다. 귀 울림 자료는 SADIE(University of York, Google)와 IRCAM Listen입니다.</p>
 </main>
 <div class="bar"><p id="startT" role="status"></p><button id="demo">미리 듣기</button><button class="go" id="start">위치 켜기</button></div>
 </section>
@@ -81,7 +82,7 @@
 <div id="mid"><p id="where"></p>
 <div id="lane" class="track" aria-hidden="true"><i id="dotF">친구</i><i id="dotM">나</i></div>
 <p id="say" role="status"></p><p id="msg"></p></div>
-<div class="acts"><div id="scenes" role="group" aria-label="상황 골라 듣기" hidden><button data-s="all">처음부터</button><button data-s="build">빌드업</button><button data-s="reps">인터벌</button><button data-s="side">나란히</button><button data-s="back">살짝 뒤처짐</button><button data-s="far">30 m 뒤처짐</button><button data-s="away">200 m 뒤처짐</button><button data-s="catch">따라잡기</button><button data-s="lure">끌어 주기</button><button data-s="wait">돌아와 주기</button><button data-s="hunt">쫓아오기</button><button data-s="duel">승부</button><button data-s="hard">힘든 구간</button><button data-s="end">마지막 500 m</button></div><div class="row" id="mood"><button id="tired">오늘 힘들어</button><button id="wrap" hidden>마지막 500 m</button><button id="lockB">터치 잠금</button></div><div class="row"><button id="pause">일시정지</button><button id="end">종료</button></div></div>
+<div class="acts"><div id="scenes" role="group" aria-label="상황 골라 듣기" hidden><button data-s="all">처음부터</button><button data-s="build">빌드업</button><button data-s="reps">인터벌</button><button data-s="side">나란히</button><button data-s="flow">발맞춤</button><button data-s="pass">추월</button><button data-s="back">살짝 뒤처짐</button><button data-s="far">30 m 뒤처짐</button><button data-s="away">200 m 뒤처짐</button><button data-s="catch">따라잡기</button><button data-s="lure">끌어 주기</button><button data-s="wait">돌아와 주기</button><button data-s="hunt">쫓아오기</button><button data-s="duel">승부</button><button data-s="hard">힘든 구간</button><button data-s="end">마지막 500 m</button></div><div class="row" id="oldBox" hidden><button id="oldB">예전 소리와 비교하기</button></div><div class="row" id="mood"><button id="tired">오늘 힘들어</button><button id="wrap" hidden>마지막 500 m</button><button id="lockB">터치 잠금</button></div><div class="row"><button id="pause">일시정지</button><button id="end">종료</button></div></div>
 </section>
 <section id="done" hidden>
 <header class="track"><h1>달리기 완료</h1><p class="big"><output class="num" id="total"></output></p><p id="res"></p></header>
@@ -91,4 +92,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=22"></script><script src="game.js?v=22"></script><script src="buddy.js?v=22"></script><script src="sound.js?v=22"></script><script src="app.js?v=22"></script><script src="dial.js?v=22"></script></body></html>
+<script src="tracker.js?v=23"></script><script src="game.js?v=23"></script><script src="buddy.js?v=23"></script><script src="sound.js?v=23"></script><script src="app.js?v=23"></script><script src="dial.js?v=23"></script></body></html>

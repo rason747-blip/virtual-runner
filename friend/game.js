@@ -55,6 +55,32 @@ class Reps {
   effort(t) { const s = t - this.at; return this.phase === 'go' ? Math.min(1, .5 + s / 60) : this.phase === 'rest' ? Math.max(0, .9 - s / 45) : this.phase === 'end' ? Math.max(0, .9 - s / 60) : 0; }
 }
 
+// 거리를 소리의 느낌으로 바꾼다. 말이나 효과음 없이 발소리와 숨소리만으로 느끼게 한다
+//   warm 발맞춤: 옆에 붙어 있을수록 발소리가 깊고 따뜻해진다(4분에 걸쳐 차고, 떨어지면 15초쯤에 식는다)
+//   calm 고요: 2분 반 동안 변화 없이 잘 맞으면 숨소리가 잦아든다. 150초 쉬고 60초 돌아오기를 되풀이하고, 무슨 일이 생기면 바로 살아난다
+//   pass 추월: 앞뒤가 바뀔 때 귀 옆을 한 번에 스쳐 지나간다. at 은 소리로 들려줄 자리로, 실제와 많아야 3m 남짓 다르고 곧 같아진다
+const FEEL = { warm: 240, cool: 5, calm: 150, rest: 150, back: 60, sweep: 1.8, edge: .9, wide: 1.9 };
+class Feel {
+  constructor() { this.warm = this.calm = this.pass = this.still = this.side = this.off = this.sweep = 0; this.base = null; this.at = 0; this.last = 99; }
+  // fast: 미리 듣기에서 줄여 들려줄 때의 배속, busy: 승부처럼 숨소리가 있어야 하는 때
+  step(dt, gap, { run = true, busy = false, fast = 1 } = {}) {
+    const s = Math.min(dt, 1), q = s * fast, near = run && Math.abs(gap) < 3; this.base ??= gap; this.last += q;
+    this.warm = near ? Math.min(1, this.warm + q / FEEL.warm) : this.warm * Math.exp(-s / FEEL.cool); if (this.warm < .001) this.warm = 0;
+    this.base += (gap - this.base) * (1 - Math.exp(-s / 30)); this.still = near && !busy && Math.abs(gap - this.base) < 1.5 ? this.still + q : 0;
+    const quiet = this.still > FEEL.calm && (this.still - FEEL.calm) % (FEEL.rest + FEEL.back) < FEEL.rest ? 1 : 0; this.calm += (quiet - this.calm) * (1 - Math.exp(-(quiet ? q / 15 : s / 2)));
+    // 앞(1)에서 뒤(-1)로, 또는 그 반대로 넘어갈 때. 옆자리에서 조금 흔들리는 것은 추월로 보지 않는다
+    if (Math.abs(gap) > 2 && !this.sweep) this.side = Math.sign(gap);
+    if (this.side && !this.sweep && gap * this.side < -.4) { if (run && Math.abs(gap) < 6 && this.last > 20) { this.sweep = .001; this.from = this.at; this.to = -this.side * FEEL.wide; this.last = 0; } this.side = 0; }
+    if (this.sweep) {
+      this.sweep = Math.min(1, this.sweep + s / FEEL.sweep); const x = this.sweep; this.at = this.from + (this.to - this.from) * x * x * (3 - 2 * x); this.pass = Math.sin(Math.PI * x); this.off = this.at - gap; if (x >= 1) this.sweep = this.pass = 0;
+    } else {
+      const hold = this.side && this.last > 20 && gap * this.side < FEEL.edge ? this.side * FEEL.edge - gap : 0; // 넘어가기 전까지는 어깨 바로 앞이나 뒤에 둔다
+      this.off += (hold - this.off) * (1 - Math.exp(-s / (Math.abs(hold) > Math.abs(this.off) ? .5 : 6))); if (Math.abs(this.off) < .02) this.off = 0; this.at = gap + this.off;
+    }
+    return this;
+  }
+}
+
 // 저장해 둔 기록. p 는 100m 마다의 누적 시간(초)
 class Past {
   constructor({ d, s, p }) { this.d = d; this.s = s; this.p = [0, ...p]; }
