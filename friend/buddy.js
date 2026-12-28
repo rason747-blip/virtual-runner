@@ -212,7 +212,7 @@ class Buddy {
     this.time = time; this.least = least; this.open = !metres;
     this.past = past; this.who = who; this.intro = intro.slice(); this.metres = metres; this.praise = praise; this.duel = new Duel(past ? { on: false, final: false } : duel); this.log = new Log(); if (past) { goal = past.s / past.d * 1000; soft = false; }
     this.stopAt = -1e9; this.firm = 0; this.speeds = []; this.km = 0; this.halfSaid = this.tired = false; this.chunks = 0; this.asked = null; this.flip = false; this.doneAt = 0; this.extra = 0;
-    this.friend = new Friend(goal, soft); this.talker = new Talker(metres); this.heart = new Heart(top); this.ups = 0; this.pulse = new Pulse(); this.hill = new Slope(); this.behind = new Behind(); this.used = {}; this.spoke = -1e9; this.effort = 0;
+    this.friend = new Friend(goal, soft); this.talker = new Talker(metres); this.heart = new Heart(top); this.ups = 0; this.pulse = new Pulse(); this.hill = new Slope(); this.behind = new Behind(); this.used = {}; this.spoke = -1e9; this.effort = 0; this.push = this.closing = 0; this.gapWas = null;
     this.mode = 'run'; this.gap = 2; this.queue = null; this.said = {}; this.ran = false; this.slowFor = this.fastFor = this.stillFor = this.modeFor = this.dark = this.off = 0; this.climb = 0; this.cad = 180; this.beat = null;
     this.walkAt = Math.min(1.9, 1000 / goal * .62); if (night) this.talker.calm = 2;
     if (back && soft) this.friend.goal = Math.min(COACH.max, Math.ceil((goal + 20) / 10) * 10); // 오랜만이면 느리게 시작하고, 편해 보이면 원래 목표로 돌아간다
@@ -238,7 +238,12 @@ class Buddy {
   // 친구도 오르막과 후반에는 숨이 찬다. 0 편함 ~ 1 몹시 힘듦
   tire(t, dt, mine) {
     const part = this.metres > 0 && !this.wrapped ? mine / this.metres : this.time ? t / this.time : t / 3600, late = Math.max(0, Math.min(1, (part - .5) * 2)) * Math.min(1, t / 600) * .6;
-    const to = this.duel.racing ? 1 : this.duel.phase === 'final' ? .8 : this.mode === 'stop' ? .3 : Math.min(1, Math.max(late, Math.min(1, -this.gap / 10)) + (this.climb > 5 ? .5 : 0));
+    // 봐주지 않는 친구가 뒤에서 따라붙는 동안은 거친 숨을 이어 가고, 나란히 서면 가라앉는다
+    const back = -this.gap, d = Math.min(dt, 5); if (this.gapWas !== null && dt > 0) this.closing += (Math.max(-2, Math.min(2, (this.gap - this.gapWas) / dt)) - this.closing) * (1 - Math.exp(-d / 8)); this.gapWas = this.gap;
+    if (this.friend.soft || back < 1.5 || this.mode !== 'run') this.push = 0;
+    else if (this.closing > .04) { if (back > 4) this.push = Math.max(this.push, .75, Math.min(1, back / 10)); } // 4m 안쪽의 작은 흔들림으로는 시작하지 않는다
+    else this.push *= Math.exp(-d / 20);
+    const to = this.duel.racing ? 1 : this.duel.phase === 'final' ? .8 : this.mode === 'stop' ? .3 : Math.min(1, Math.max(late, this.push, Math.min(1, -this.gap / 10)) + (this.climb > 5 ? .5 : 0));
     this.effort += (to - this.effort) * (1 - Math.exp(-Math.min(dt, 5) / 8));
   }
   // t 달린 시간(초), dt 지난번 뒤로 흐른 시간(초). 돌려주는 값: 할 말 {say, pace} 또는 null
