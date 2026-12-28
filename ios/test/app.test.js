@@ -17,7 +17,7 @@ const srv = http.createServer((q, r) => { let f = q.url.slice(1).split('?')[0] |
   const settle = () => p.waitForTimeout(120), tx = i => p.evaluate(i => document.getElementById(i).textContent, i), shot = n => OUT && p.screenshot({ path: OUT + n + '.png' });
   let lat = 37.5, acc = 5; const run = async (sec, v, fixes = true) => { for (let i = 0; i < sec * 20; i++) { T += 50; if (gps && fixes && i % 20 === 0) { lat += v / 111195; A.fix(lat, 127, acc, v, 30, T); } A.beat(); if (i % 400 === 0) await new Promise(r => setImmediate(r)); } await settle(); };
   await p.goto('http://localhost:8195/'); await settle(); await shot('1');
-  ok('첫 화면 ' + await tx('goal'), await tx('goal') === '5\'30"'); ok('시계 부분 숨김', !await p.isVisible('#ble'));
+  ok('첫 화면 ' + await tx('goal'), await tx('goal') === '5\'30"'); ok('심박수 기본은 무시', await p.getAttribute('[data-k=hr] [data-v=off]', 'aria-pressed') === 'true' && !await p.isVisible('#hrBox')); ok('시계 부분 숨김', !await p.isVisible('#ble'));
   await p.click('.big [data-g="-5"]'); await settle(); ok('페이스 바꾸기 ' + await tx('goal'), await tx('goal') === '5\'25"'); await p.click('.big [data-g="5"]');
   await p.locator('#distBox label').dblclick(); await p.keyboard.type('3,5'); await p.keyboard.press('Enter'); await settle(); ok('거리 직접 입력 ' + await p.inputValue('#len'), await p.inputValue('#len') === '3.5' && JSON.parse(box.friend).len === 3.5);
   await p.locator('#goal').dblclick(); await p.keyboard.type('447'); await p.keyboard.press('Enter'); await settle(); ok('앱에서 페이스 직접 입력 ' + await tx('goal'), await tx('goal') === '4\'47"' && await p.isVisible('#goal')); await p.locator('#goal').dblclick(); await p.keyboard.type('530'); await p.keyboard.press('Enter'); await settle();
