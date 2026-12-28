@@ -25,7 +25,7 @@ static float *sfx; static int sfxN;
 static struct { int at, n; } spot[FA_CLOTH + 1][32]; static _Atomic int count[FA_CLOTH + 1];
 static _Atomic float gGap = 3, gHeard = 3, gCad = 180, gEffort = 0; static _Atomic int gOn, gQuiet, gFirm, gOne, gMale;
 static Shot shots[24]; static Thump thumps[6]; static Word words[12];
-static Biquad low[2], dull[2], tone, hp, lp; static Pan foot[2], head; static float send[WET]; static int sendAt; static float wetF, wetH;
+static Biquad low[2], dull[2], tone, hp, lp, thin, edge, air; static float far, late[16384]; static int lateAt; static Pan foot[2], head; static float send[WET]; static int sendAt; static float wetF, wetH;
 static float gap = 3, near = 3, bus, duck = 1, breath, cloth, talk = 1.15f, lean, headLean, dullDb, toneDb, lowHz = 12000;
 static double next = .1 * FA_RATE; static int step, lastStep = -1, puff, out = 1, hard; static uint32_t seed = 2463534242u;
 static float outL[B], outR[B]; static int left = 0;
@@ -89,6 +89,10 @@ static void highpass(Biquad *q, float hz) {
   float w = 2 * PI * hz / FA_RATE, a = sinf(w) / 2 * powf(10, -1 / 20.f), c = cosf(w), n = 1 / (1 + a);
   q->b0 = q->b2 = (1 + c) / 2 * n; q->b1 = -(1 + c) * n; q->a1 = -2 * c * n; q->a2 = (1 - a) * n;
 }
+static void peak(Biquad *q, float hz, float Q, float db) {
+  float A = powf(10, db / 40), w = 2 * PI * hz / FA_RATE, a = sinf(w) / (2 * Q), c = cosf(w), n = 1 / (1 + a / A);
+  q->b0 = (1 + a * A) * n; q->b1 = q->a1 = -2 * c * n; q->b2 = (1 - a * A) * n; q->a2 = (1 - a / A) * n;
+}
 static void shelf(Biquad *q, float hz, float db) {
   float A = powf(10, db / 40), w = 2 * PI * hz / FA_RATE, c = cosf(w), s = sinf(w) * sqrtf(2 * A), n = 1 / ((A + 1) - (A - 1) * c + s); // 2·alpha·√A, S = 1
   q->b0 = A * ((A + 1) + (A - 1) * c + s) * n; q->b1 = -2 * A * ((A - 1) + (A + 1) * c) * n; q->b2 = A * ((A + 1) + (A - 1) * c - s) * n;
@@ -151,7 +155,7 @@ static void play(int kind, int at, float gain, float rate, int to) {
 }
 static void block(void) {
   const Table *H = atomic_load_explicit(&table, memory_order_acquire); static const Table *was; if (H != was) { was = H; foot[0].fresh = foot[1].fresh = head.fresh = 1; }
-  float steps[2][B] = { { 0 } }, wl[B] = { 0 }, wr[B] = { 0 }, l3[B], r3[B], voice[B] = { 0 }, talking = 0, a, l1[B], r1[B], l2[B], r2[B]; int on = gOn, firm = gFirm, male = gMale, one = gOne;
+  float steps[2][B] = { { 0 } }, wl[B] = { 0 }, wr[B] = { 0 }, l3[B], r3[B], voice[B] = { 0 }, said[B] = { 0 }, talking = 0, a, l1[B], r1[B], l2[B], r2[B]; int on = gOn, firm = gFirm, male = gMale, one = gOne;
   for (int i = 0; i < 12; i++) { int s = atomic_load_explicit(&words[i].state, memory_order_acquire); if (s == 2) atomic_store_explicit(&words[i].state, 3, memory_order_release); else if (s == 1) talking = 1; }
 #define GO(v, to, sec) v += ((to) - v) * (1 - expf(-B / (FA_RATE * (sec))))
   GO(near, gHeard, .1f); GO(gap, gGap, .1f); a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1), front = clampf(-z / 2, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
@@ -179,13 +183,16 @@ static void block(void) {
   for (int s = 0; s < 24; s++) { Shot *h = &shots[s]; if (!h->buf) continue; float *o = h->kind > 1 ? voice : steps[h->kind];
     for (int i = 0; i < B; i++) { if (h->wait > 0) { h->wait--; continue; } int k = (int)h->pos; if (k + 1 >= h->n) { h->buf = NULL; break; } float f = (float)(h->pos - k); o[i] += h->gain * (h->buf[k] + (h->buf[k + 1] - h->buf[k]) * f) * (h->kind == 2 ? b0 + (breath - b0) * i / B : h->kind == 3 ? c0 + (cloth - c0) * i / B : 1); h->pos += h->rate; } }
   for (int s = 0; s < 12; s++) { Word *w = &words[s]; if (atomic_load_explicit(&w->state, memory_order_acquire) != 1) continue;
-    for (int i = 0; i < B; i++) { if (w->wait > 0) { w->wait--; continue; } if (w->pos >= w->n) { atomic_store_explicit(&w->state, 3, memory_order_release); break; } voice[i] += w->buf[w->pos++] * (t0 + (talk - t0) * i / B); } }
+    for (int i = 0; i < B; i++) { if (w->wait > 0) { w->wait--; continue; } if (w->pos >= w->n) { atomic_store_explicit(&w->state, 3, memory_order_release); break; } said[i] += w->buf[w->pos++] * (t0 + (talk - t0) * i / B); } }
+  // 멀리서 외치는 목소리: 낮은 소리는 흩어지고, 힘준 소리가 남고, 메아리가 늦게 따라온다
+  float r0 = far; GO(far, clampf((a - 8) / 40, 0, 1), .1f); highpass(&thin, 80 + 340 * far); peak(&edge, 2200, .8f, 6 * far); lowpass(&air, 14000 - 9000 * far); filter(&thin, said); filter(&edge, said); filter(&air, said); for (int i = 0; i < B; i++) voice[i] += said[i];
   float f0 = wetF, h0 = wetH; GO(wetF, on ? .09f * sqrtf(1 + near / 5) : 0, .1f); GO(wetH, .06f, .1f);
   for (int k = 0; k < 2; k++) { lowpass(&low[k], lowHz); shelf(&dull[k], 3000, dullDb); filter(&low[k], steps[k]); filter(&dull[k], steps[k]); } shelf(&tone, 3500, toneDb); filter(&tone, voice);
   if (one || !H) { for (int i = 0; i < B; i++) l1[i] = r1[i] = steps[0][i] + steps[1][i]; memcpy(l2, voice, sizeof l2); memcpy(r2, voice, sizeof r2); }
   else {
     pan(H, &foot[0], 0, steps[0], l1, r1); pan(H, &foot[1], 1, steps[1], l3, r3); for (int i = 0; i < B; i++) { l1[i] += l3[i]; r1[i] += r3[i]; } pan(H, &head, 2, voice, l2, r2);
-    float s[B]; for (int i = 0; i < B; i++) { float f = (float)i / B; s[i] = (steps[0][i] + steps[1][i]) * (f0 + (wetF - f0) * f) + voice[i] * (h0 + (wetH - h0) * f); } highpass(&hp, 300); lowpass(&lp, 4000); filter(&hp, s); filter(&lp, s); memcpy(send + sendAt, s, sizeof s);
+    float s[B]; for (int i = 0; i < B; i++) { float f = (float)i / B; s[i] = (steps[0][i] + steps[1][i]) * (f0 + (wetF - f0) * f) + voice[i] * (h0 + (wetH - h0) * f); }
+    for (int i = 0; i < B; i++) { float r = r0 + (far - r0) * i / B; late[lateAt] = said[i]; s[i] += r * (.3f * said[i] + .45f * late[(lateAt - 7497) & 16383] + .25f * late[(lateAt - 13671) & 16383]); lateAt = (lateAt + 1) & 16383; } highpass(&hp, 300); lowpass(&lp, 4000); filter(&hp, s); filter(&lp, s); memcpy(send + sendAt, s, sizeof s);
     for (int e = 0; e < 2; e++) { float *o = e ? wr : wl; for (int k = 0; k < H->n; k++) { int q = (sendAt - H->at[e * H->n + k]) & (WET - 1); float g = H->amp[e * H->n + k]; for (int i = 0; i < B; i++) o[i] += g * send[(q + i) & (WET - 1)]; } }
     sendAt = (sendAt + B) & (WET - 1);
   }

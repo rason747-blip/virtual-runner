@@ -29,7 +29,7 @@ var window = globalThis, APP = {}; // APP: 앱이 부르는 함수들
   window.document = {
     hidden: false, activeElement: null, getElementById: i => byId[i] || null, createElement: t => new El(-1, [t, '', {}, -1, -1]),
     querySelector(q) { const m = /^\[data-(\w)=(\w+)\]$/.exec(q); return m ? nodes.find(n => n.dataset[m[1]] === m[2]) || null : bare; },
-    querySelectorAll: () => nodes.filter(n => n.tag === 'button' && n.parentNode?.dataset.k), // app.js 가 쓰는 '[data-k] button' 하나뿐
+    querySelectorAll: s => nodes.filter(n => n.tag === 'button' && (s === '#scenes button' ? n.dataset.s : n.parentNode?.dataset.k)), // app.js 가 쓰는 두 가지뿐
     addEventListener(t, f) { (docOn[t] ||= []).push(f); }
   };
   window.addEventListener = (t, f) => { (winOn[t] ||= []).push(f); }; window.scrollTo = () => N.post('[[-1,"top",0]]');

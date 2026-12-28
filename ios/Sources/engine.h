@@ -3,7 +3,7 @@
 #define FRIEND_ENGINE_H
 #include <stddef.h>
 #define FA_RATE 44100
-enum { FA_SFX, FA_ONE, FA_TWO, FA_SLOTS };                       // 효과음, 목소리 파일 두 개
+enum { FA_SFX, FA_ONE, FA_TWO, FA_FAR, FA_SLOTS };               // 효과음, 목소리 파일 두 개, 외치는 목소리
 enum { FA_STEP, FA_IN, FA_OUT, FA_KINDS, FA_CLOTH = FA_KINDS * 2 }; // 발소리, 들숨, 날숨(남성은 +3), 옷 스치는 소리
 int  fa_init(const void *ears, size_t bytes);                    // 귀 울림 표(ears-N.bin). 소리가 나는 중에 바꿔도 된다
 int  fa_load(int slot, const void *mp3, size_t bytes);           // bytes 는 부른 쪽이 계속 들고 있어야 한다

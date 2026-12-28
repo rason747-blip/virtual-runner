@@ -147,23 +147,52 @@ function plan(isDemo) {
 }
 const facts = () => { const t = Date.now(), a = runs(); return bud.log.facts({ d: tr.distance(t), s: tr.elapsed(t), best: Math.max(0, ...a.map(r => r.d)), last: a.at(-1) || null }); };
 const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : '#c5402a'; };
+// 미리 듣기에서 골라 듣는 상황. 실제로는 몇 분 걸리는 일을 20초 남짓으로 줄여 들려준다. only: 그 방식에서만 생기는 일
+// [초, 앞뒤 m] 를 이어서 움직이고, say 의 [초, 말, 번호] 를 말한다. hard: 친구가 힘든 정도. lift: 따라잡는 동안 발소리가 또렷해진다
+const SCENES = {
+  side: { t: '바로 옆에서 뜁니다. 숨소리와 옷 스치는 소리가 들립니다. 잘 맞춰 뛰면 말하지 않습니다.', at: [[0, .7], [6, 1.3], [12, -.3], [20, .7]] },
+  back: { t: '조금씩 벌어집니다. 숨소리가 사라지고 발소리만 멀어집니다.', at: [[0, .7], [4, 1], [20, 20]] },
+  far: { only: 'hard', t: '30 m를 넘으면 말을 걸고, 50 m가 되면 거리를 외쳐 알려 줍니다.', at: [[0, 24], [6, 36], [15, 50], [22, 58]], say: [[7, 'drift'], [15, 'dist', 0]] },
+  away: { only: 'hard', t: '아주 멀어졌습니다. 외치는 목소리가 얇아지고 메아리가 따라옵니다.', at: [[0, 95], [2, 100], [14, 170], [22, 200], [26, 205]], say: [[2, 'dist', 1], [10, 'tip', 5], [21, 'dist', 3]] },
+  catch: { only: 'hard', lift: true, t: '따라잡는 중입니다. 발소리가 점점 또렷해지고, 가까워지면 평소 목소리로 돌아옵니다.', at: [[0, 62], [8, 44], [16, 24], [25, 1]], say: [[7, 'closer'], [16, 'seen'], [25, 'caught']], len: 29 },
+  lure: { only: 'soft', t: '내가 느려지면 말없이 반걸음 앞에서 끌고, 속도가 돌아오면 다시 옆으로 옵니다.', at: [[0, .7], [5, .7], [9, 2.8], [16, 2.8], [21, .7], [24, .7]] },
+  wait: { only: 'soft', t: '많이 뒤처지면 돌아와서 옆에서 이끌어 줍니다.', at: [[0, 18], [10, 2], [24, 2]], say: [[8, 'wait'], [15, 'pull'], [22, 'up']], len: 26 },
+  hunt: { t: '내가 앞섰습니다. 친구가 등 뒤에서 거친 숨으로 따라붙고, 나란히 서면 숨이 가라앉습니다.', at: [[0, -24], [16, -4], [20, -.5], [26, .5]], hard: s => s < 19 ? 1 : 0, say: [[17, 'chase']] },
+  duel: { t: '1분 승부를 줄여서 들려줍니다. 친구 숨이 가빠지고 앞서거니 뒤서거니 합니다.', at: [[0, .7], [6, 1], [12, 3], [18, 1], [24, -2]], hard: s => s > 5 && s < 24 ? 1 : .3, say: [[0, 'duel'], [5, 'go'], [15, 'ten'], [24, 'win']], len: 28 },
+  hard: { t: '오르막이나 후반입니다. 나란히 뛰지만 친구 숨도 가빠집니다.', at: [[0, .7], [10, .2], [20, .9]], hard: s => Math.min(1, s / 6) },
+  end: { t: '마지막 500 m 결승선 승부입니다.', at: [[0, .7], [8, 2], [16, 1.5], [22, -2]], hard: s => s < 23 ? .9 : .4, say: [[0, 'last'], [9, 'sprint'], [22, 'finwin']], len: 27 },
+};
+let scene = null;
+const pathAt = (a, s) => { let i = a.findIndex(x => x[0] > s); if (i < 0) return a.at(-1)[1]; if (!i) return a[0][1]; const [p, x] = a[i - 1], [q, y] = a[i]; return x + (y - x) * (s - p) / (q - p); };
+function pick(k) { document.querySelectorAll('#scenes button').forEach(b => { b.hidden = !!SCENES[b.dataset.s]?.only && SCENES[b.dataset.s].only !== S.lead; b.setAttribute('aria-pressed', b.dataset.s === k); }); }
+$('scenes').onclick = e => {
+  const k = e.target.closest('button')?.dataset.s; if (!k || !tr || !demo) return; if (k === 'all') return begin(true); pick(k); const c = SCENES[k], t = Date.now(), heard = new Behind();
+  scene = { ...c, s: 0, i: 0, len: c.len || c.at.at(-1)[0] + 3, heard, off: false }; if (tr.since === null) { tr.start(t); $('pause').textContent = '일시정지'; }
+  snd.hush(); snd.strict = S.lead !== 'soft'; snd.effort = 0; snd.firm = false; snd.cad = 180; gap = snd.gap = c.at[0][1]; snd.heard = null; $('say').textContent = ''; $('run').classList.toggle('race', false); snd.run(true); tick();
+};
+function play(dt) {
+  const c = scene; if (c.off) return; c.s += dt; gap = snd.gap = pathAt(c.at, c.s); if (c.lift) c.heard.lift = Math.max(0, (c.at[0][1] - gap) / 10); snd.heard = c.heard.heard(gap); const to = c.hard?.(c.s) || 0; snd.effort += (to - snd.effort) * (1 - Math.exp(-dt / 2));
+  const l = c.say?.[c.i]; if (l && c.s >= l[0]) { c.i++; $('say').textContent = snd.say(l[1], null, null, l[2]); }
+  if (c.s > c.len) { c.off = true; snd.run(false); }
+}
 async function begin(isDemo) {
   const b = $(isDemo ? 'demo' : 'start'), old = b.textContent; b.textContent = '소리 준비 중'; b.disabled = true; snd.stopPass();
   try { await snd.open(); } catch { b.textContent = '소리를 받지 못했습니다. 다시 누르세요'; b.disabled = false; return; }
   b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); const o = plan(isDemo); bud = new Buddy(o); night = !!o.night; snd.quiet = night; snd.strict = S.lead !== 'soft' || !!o.past; clearTimeout(cheer); snd.bags = {}; prev = t; gap = 2; beats = beatN = 0; auto = ran = false;
   if (!demo && !watchRuns(t) && fix && t - fix.t < 3000) tr.fix({ ...fix, t });
-  $('say').textContent = ''; $('dotF').textContent = o.past && o.who === 'me' ? '지난번' : '친구'; $('pause').textContent = '일시정지'; $('tired').disabled = false; $('wrap').hidden = isDemo || S.by !== 'free' && S.by !== 'time'; $('tired').textContent = '오늘 힘들어'; $('end').textContent = '종료'; endAsk = 0; show('run'); snd.run(true); awake(); tick();
+  $('say').textContent = ''; $('dotF').textContent = o.past && o.who === 'me' ? '지난번' : '친구'; $('pause').textContent = '일시정지'; $('tired').disabled = false; $('wrap').hidden = isDemo || S.by !== 'free' && S.by !== 'time'; $('tired').textContent = '오늘 힘들어'; $('end').textContent = '종료'; endAsk = 0; scene = null; $('scenes').hidden = !isDemo; $('mood').hidden = isDemo; if (isDemo) pick('all'); show('run'); snd.run(true); awake(); tick();
 }
 $('start').onclick = () => { if (S.mode === 'run' && gpsId === null && !watchRuns(Date.now())) { $('gps').onclick(); ui(); } else begin(false); }; $('demo').onclick = () => begin(true);
 
 function tick() {
   if (!tr) return; follow(Date.now()); if (!tr) return; const t = Date.now(), dt = Math.max(0, (t - prev) / 1000); prev = t; const going = tr.since !== null, el = tr.elapsed(t);
-  const chase = demo && !bud.friend.soft && !bud.past && el < 70; // 봐주지 않기의 미리 듣기: 뒤처졌다가 따라잡는다
+  const chase = demo && !scene && !bud.friend.soft && !bud.past && el < 70; // 봐주지 않기의 미리 듣기: 뒤처졌다가 따라잡는다
   if (demo && going) { demoV = 1000 / S.goal * (bud.duel.racing ? bud.duel.ref * S.goal / 1000 * (1 + bud.duel.edge + .02 * Math.sin(el / 7)) : bud.duel.phase ? 1 : 1 + .3 * Math.sin(el / 9 - 1.2)); // 미리 듣기에서도 승부를 들려준다
     if (chase) { if (el < 1 && bud.friend.d < 30) bud.friend.d = 36; demoV = 1000 / S.goal * (el < 26 ? .75 : gap > 1 ? 1.5 : 1); }
     if (!tr.last || t - tr.last.t >= 990) tr.watch(demoV, null, t); }
   const fr = bud.friend, beat = chase ? 150 : demo ? Math.round(150 + 18 * Math.sin(el / 20)) : beatNow(t), c = demo ? 172 : watch.cadence > 0 && t - watch.runAt < holdOf(watch.runBy) ? watch.cadence : cad?.value(t) ?? null, mine = tr.distance(t);
-  if (going) {
+  if (going && scene) play(dt);
+  else if (going) {
     const live = !!tr.last && t - tr.last.t < (watchRuns(t) ? 5000 : 4000), up = watchRuns(t) && !demo ? watch.more?.a : tr.alt;
     const k = bud.tick(el, dt, { mine, speed: tr.speed, live, beat, cadence: c, height: up ?? null, blind: !demo && !!watch.runBy?.cloud && watchRuns(t) && up == null }); gap = snd.gap = bud.gap; snd.heard = bud.heard; if (bud.beat) { beats += bud.beat; beatN++; }
     snd.cad = bud.cad; snd.effort = bud.effort; snd.firm = bud.firm > 0;
@@ -172,13 +201,14 @@ function tick() {
   if (bud.metres) $('wrap').hidden = true;
   const w = watchRuns(t) && !demo ? watch.more : null, more = w ? [['상승 m', w.u], ['파워 W', w.w], ['칼로리', w.k]].filter(x => x[1] != null).map(x => [x[0], Math.round(x[1])]) : [];
   $('nums').innerHTML = [['페이스', pace(tr.pace())], ['거리 km', (mine / 1000).toFixed(2)], ['시간', clock(el)], ['심박수', beat ?? '-'], ['평균 페이스', pace(tr.average(t))], ['케이던스', c || '-'], ...more].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join('');
-  const at = x => 50 + 40 * Math.tanh(x / 22); $('dotF').style.left = at(gap / 2) + '%'; $('dotM').style.left = at(-gap / 2) + '%'; $('run').classList.toggle('race', bud.duel.racing);
+  const at = x => 50 + 40 * Math.tanh(x / 22); $('dotF').style.left = at(gap / 2) + '%'; $('dotM').style.left = at(-gap / 2) + '%'; $('run').classList.toggle('race', !scene && bud.duel.racing);
   const a = Math.abs(gap); $('where').textContent = a < 1.5 ? '바로 옆' : (gap > 0 ? '앞 ' : '뒤 ') + Math.round(a) + ' m';
-  $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? '멈춤' : demo ? '미리 듣기' : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : bud.duel.racing ? bud.duel.phase === 'sprint' ? '결승선 승부' : `승부 ${Math.max(0, Math.ceil(DUEL.len - el + bud.duel.at))}초` : bud.metres && mine > bud.metres ? `보너스 ${((mine - bud.metres) / 1000).toFixed(2)} km` : bud.open && bud.metres ? `마무리까지 ${Math.ceil((bud.metres - mine) / 10) * 10} m` : bud.tired ? '편하게 달리는 중' : bud.mode === 'stop' ? '잠깐 멈춤' : bud.mode === 'walk' ? '같이 걷는 중' : !bud.past && fr.goal !== S.goal ? `지금 목표 ${pace(fr.goal)}` : '';
+  $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? '멈춤' : scene ? scene.off ? '끝났습니다. 한 번 더 누르면 다시 들려줍니다.' : scene.t : demo ? '상황을 골라 들을 수 있습니다'  : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : bud.duel.racing ? bud.duel.phase === 'sprint' ? '결승선 승부' : `승부 ${Math.max(0, Math.ceil(DUEL.len - el + bud.duel.at))}초` : bud.metres && mine > bud.metres ? `보너스 ${((mine - bud.metres) / 1000).toFixed(2)} km` : bud.open && bud.metres ? `마무리까지 ${Math.ceil((bud.metres - mine) / 10) * 10} m` : bud.tired ? '편하게 달리는 중' : bud.mode === 'stop' ? '잠깐 멈춤' : bud.mode === 'walk' ? '같이 걷는 중' : !bud.past && fr.goal !== S.goal ? `지금 목표 ${pace(fr.goal)}` : '';
 }
 setInterval(tick, 250);
-$('pause').onclick = () => { const t = Date.now(); if (auto) return; if (tr.since === null) { tr.start(t); snd.run(true); $('pause').textContent = '일시정지'; } else { tr.pause(t); snd.run(false); $('pause').textContent = '계속 달리기'; } };
+$('pause').onclick = () => { const t = Date.now(); if (auto) return; if (tr.since === null) { tr.start(t); snd.run(!scene?.off); $('pause').textContent = '일시정지'; } else { tr.pause(t); snd.run(false); $('pause').textContent = '계속 달리기'; } };
 $('end').onclick = () => {
+  if (scene) { scene = tr = null; demo = false; snd.run(false); lock?.release?.().catch(() => {}); show('setup'); return ui(); }
   const t = Date.now(), el = tr.elapsed(t), mine = tr.distance(t);
   if (!demo && tr.since !== null && bud.mayAsk(el, mine)) { bud.asked = mine; bud.queue = null; bud.talker.last = el; $('say').textContent = snd.say('more'); $('end').textContent = '그래도 종료'; endAsk = t + 7000; setTimeout(() => $('end').textContent = '종료', 10000); return; } // 한 번만 권하고, 다시 누르면 바로 끝낸다
   if (t - endAsk > 3000) { endAsk = t; $('end').textContent = '한 번 더'; setTimeout(() => $('end').textContent = '종료', 3000); return; }
