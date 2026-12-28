@@ -2,8 +2,9 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, hr: 'on', top: 0, mode: 'run', lead: 'soft', voice: 'f', ear: 'both', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal' };
-try { Object.assign(S, JSON.parse(localStorage.getItem('friend') || '{}')); } catch {}
+const S = { goal: 330, len: 5, hr: 'on', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal' };
+try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; Object.assign(S, o); } catch {}
+S.main = 1; // 기본이 '봐주지 않기'로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const runs = () => { const a = get('runs', []); return Array.isArray(a) ? a.filter(r => r && r.d > 0 && r.s > 0 && Array.isArray(r.p)) : []; }, lastRun = () => runs().filter(r => r.d >= 1000 && r.p.length >= 10).at(-1) || null;
