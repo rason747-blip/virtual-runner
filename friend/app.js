@@ -2,9 +2,9 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, hr: 'off', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, step: '10', reps: 6, rep: '400', rest: '200', warm: 'on', cad: 180 };
-try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; if (!(o.main >= 2)) delete o.hr; Object.assign(S, o); } catch {}
-S.main = 2; // 기본이 1: '봐주지 않기', 2: 심박수 '무시하기'로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
+const S = { goal: 330, len: 5, hr: 'off', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, step: '10', reps: 6, rep: '400', rest: '200', warm: 'on', cad: 180, age: 0 };
+try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; if (!(o.main >= 2)) delete o.hr; if (!(o.main >= 3)) { delete o.len; delete o.by; } delete o.ear; Object.assign(S, o); } catch {}
+S.main = 3; // 기본이 1: '봐주지 않기', 2: 심박수 '무시하기', 3: 거리 5km 로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const runs = () => { const a = get('runs', []); return Array.isArray(a) ? a.filter(r => r && r.d > 0 && r.s > 0 && Array.isArray(r.p)) : []; }, lastRun = () => runs().filter(r => !r.reps && r.d >= 1000 && r.p.length >= 10).at(-1) || null;
@@ -48,12 +48,12 @@ function ui() {
   const y = tally(); $('duelT').textContent = S.duel === 'on' && T === 'build' ? '마지막 500 m는 결승선까지 겨룹니다.' : S.duel === 'on' ? '10분 넘게 달리면 가끔 1분 승부를 걸고, 마지막 500 m는 결승선까지 겨룹니다. 심박수가 높거나 언덕, 밤에는 걸지 않습니다.' : '승부 없이 함께 뜁니다.'; $('tally').textContent = y.w + y.l ? `이번 달 ${y.w}승 ${y.l}패` : '';
   const at = x => Math.ceil(S.top * x); $('hrBox').hidden = S.hr === 'off';
   $('hrT').textContent = S.hr === 'off' ? '친구가 심박수를 따지지 않습니다. 화면과 기록에는 그대로 나옵니다. 몸이 이상하면 바로 멈추세요.' : T === 'int' ? `쉬는 동안 ${at(HEART.high)} 아래로 내려올 때까지 최대 1분 더 쉽니다. 시계나 심박계가 있을 때만 씁니다.` : `${at(HEART.high)}부터 승부와 재촉을 멈추고, ${at(HEART.rest)}이 20초 이어지면 쉬어 가자고 합니다. 시계나 심박계가 있을 때만 씁니다.`;
-  $('topT').textContent = '모르면 208에서 나이의 0.7배를 빼세요. 40세는 180입니다. 달리면서 더 높은 값이 1분 넘게 나오면 자동으로 올립니다.';
+  if (document.activeElement !== $('age')) $('age').value = S.age || ''; $('topT').textContent = (S.age ? `${S.age}세로 계산하면 ${topOf(S.age)}입니다. ` : '') + '직접 잰 값이 있으면 눈금이나 숫자로 바꾸세요. 달리면서 더 높은 값이 1분 넘게 나오면 자동으로 올립니다.';
   const paced = links.some(l => l.run);
   $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계가 없어도 됩니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
   $('leadT').textContent = T === 'int' ? S.lead === 'soft' ? '조금만 앞에서 이끌어 줍니다.' : '정한 페이스 그대로 치고 나갑니다. 뒤처져도 다음 번은 나란히 출발합니다.' : S.lead === 'soft' ? '돌아와 이끌어 주고, 그래도 힘들면 목표를 낮춥니다.' : '끝까지 목표 페이스로 달리고, 멀어지면 거리를 알려 줍니다.';
   const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); off = S.mode === 'run' && gpsId === null; $('start').disabled = !ok && !off; $('start').textContent = ok ? '같이 달리기' : off ? '위치 켜고 달리기' : S.mode === 'run' ? '위치를 찾는 중' : paced ? '페이스 신호를 기다리는 중' : '기기를 연결해 주세요';
-  snd.goal = T === 'pace' ? S.goal : 0; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.fit = S.fit; $('fitBox').hidden = S.ear === 'one'; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
+  snd.goal = T === 'pace' ? S.goal : 0; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.fit = S.fit; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
 }
 const fitText = $('fitT').textContent;
 $('setup').addEventListener('click', e => {
@@ -68,6 +68,9 @@ $('setup').addEventListener('change', e => {
   if (k === 'goal') { let s = +(m[1] || 0); if (!m[1] && v >= 100) { s = v % 100; v = Math.floor(v / 100); } v = s < 60 ? v * 60 + s : NaN; }
   const [lo, hi] = { goal: [180, 600], mins: [10, 300], reps: [2, 30], cad: [150, 210], max: [140, 220] }[k]; if (v > 0) S[k === 'max' ? 'top' : k] = Math.max(lo, Math.min(hi, v)); ui();
 });
+// 나이를 넣으면 최대 심박수를 어림해 채운다(208 - 0.7 x 나이)
+const topOf = a => Math.max(140, Math.min(220, Math.round(208 - .7 * a)));
+$('age').oninput = () => { const a = +$('age').value.replace(/\D/g, ''); if (a >= 10 && a <= 99) { S.age = a; S.top = topOf(a); ui(); } }; $('age').onchange = $('age').onblur = () => ui(); $('age').onkeydown = e => { if (e.key === 'Enter') $('age').blur(); };
 // 거리 직접 입력. 쉼표로 쓴 소수점도 받는다
 const typed = () => { const v = parseFloat($('len').value.replace(',', '.')); if (Number.isFinite(v) && v > 0) S.len = Math.max(.5, Math.min(100, Math.round(v * 100) / 100)); wide(); };
 $('len').onfocus = () => $('len').select(); $('len').oninput = typed; $('len').onchange = $('len').onblur = () => { typed(); $('len').value = S.len; ui(); }; $('len').onkeydown = e => { if (e.key === 'Enter') $('len').blur(); };
