@@ -26,6 +26,35 @@ class Duel {
   finish(t, f, mine) { const race = this.phase === 'sprint' && this.keen(t, f); this.phase = ''; if (!race) return null; const win = f.d < mine; this.score(win); return win ? 'finwin' : 'finlose'; }
 }
 
+// 빌드업: 끝나는 페이스(goal)에서 거꾸로 1km 마다 step 초씩 느리게 시작한다. 처음이 너무 느리지 않게 1분까지만 늦춘다
+const buildPace = (goal, step, metres, d) => Math.min(630, goal + Math.min(60, step * Math.max(0, Math.ceil((metres - d) / 1000 - 1e-9) - 1)));
+
+// 인터벌. 빠르게 dist m, 천천히 rest m 를 n 번. 쉬는 동안에는 친구가 옆으로 돌아온다
+const REPS = { cue: 2.2, last: 3.1, standing: .6, extra: 60, slowest: 2.2 };
+class Reps {
+  constructor({ n = 6, dist = 400, rest = 200, warm = 0 } = {}) { this.n = n; this.dist = dist; this.rest = rest; this.warm = warm; this.phase = 'warm'; this.at = this.from = 0; this.i = 0; this.done = []; }
+  get live() { return this.phase !== 'end'; }
+  get left() { return this.n - this.i; } // 지금 뛰는 것을 뺀 남은 횟수
+  to(phase, t, mine) { this.phase = phase; this.at = t; this.from = mine; }
+  // tired: 심박수가 아직 높음. 돌려주는 값은 할 말
+  step(t, dt, f, mine, speed, { still = false, tired = false, soft = false } = {}) {
+    const s = t - this.at, run = mine - this.from, gap = f.d - mine, go = () => { this.to('cue', t, mine); return this.left === 1 && this.n > 1 ? 'replast' : 'repgo'; };
+    if (this.phase === 'go') {
+      const goal = 1000 / f.goal, v = goal + (this.v0 - goal) * Math.exp(-s / 1.5); f.d += (soft && gap > 6 ? Math.min(v, speed) : v) * dt; // 같이 가기면 6m 넘게는 앞서가지 않는다
+      if (run < this.dist && s < this.dist / goal * REPS.slowest) return null;
+      this.done.push({ m: Math.round(run), s, gap }); if (this.i >= this.n) { this.to('end', t, mine); return 'repend'; } this.to('rest', t, mine); return 'represt';
+    }
+    // 앞이나 뒤로 벌어졌으면 다가와 옆에 선다
+    f.d += Math.max(-3, speed + Math.max(-3.5, Math.min(2.5, (.7 - gap) * .3))) * (still && Math.abs(gap) < 2 ? 0 : dt);
+    if (this.phase === 'warm') return t >= 8 && run >= this.warm ? go() : null;
+    if (this.phase === 'rest') return (run >= this.rest && s >= 20 || s >= this.rest * REPS.standing) && !(tired && s < this.rest * REPS.standing + REPS.extra) ? go() : null;
+    if (s >= (this.left === 1 && this.n > 1 ? REPS.last : REPS.cue) && !still) { this.to('go', t, mine); this.i++; this.v0 = Math.min(speed, 1000 / f.goal); f.d = Math.max(mine - .5, Math.min(mine + 1.5, f.d)); } // 신호를 듣고 나란히 출발한다. 서 있으면 움직일 때까지 기다린다
+    return null;
+  }
+  // 친구가 힘든 정도. 빠르게 뛰는 동안 차오르고, 쉬면서 가라앉는다
+  effort(t) { const s = t - this.at; return this.phase === 'go' ? Math.min(1, .5 + s / 60) : this.phase === 'rest' ? Math.max(0, .9 - s / 45) : this.phase === 'end' ? Math.max(0, .9 - s / 60) : 0; }
+}
+
 // 저장해 둔 기록. p 는 100m 마다의 누적 시간(초)
 class Past {
   constructor({ d, s, p }) { this.d = d; this.s = s; this.p = [0, ...p]; }

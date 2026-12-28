@@ -1,5 +1,5 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '8', NEW = { 'sfx.mp3': '9', 'sounds.json': '9' }; // 파일을 바꾸면 올린다
+const VER = '8', NEW = { 'sfx.mp3': '9', 'sounds.json': '9', 'lead.json': '9', 'lead-f.mp3': '9', 'lead-m.mp3': '9' }; // 파일을 바꾸면 올린다
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
 // 귀 울림 표(ears-N.bin). 친구가 지나는 길의 자리마다 왼발, 오른발, 머리에서 두 귀까지의 울림이 들어 있다. 아이폰 앱도 같은 표를 쓴다
 class Ears {

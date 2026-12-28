@@ -8,11 +8,12 @@ function run(o) {
   let seed = o.seed || 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, norm = () => (rnd() + rnd() + rnd() + rnd() - 2) * 1.7;
   const goal = o.goal || 330, T = o.min * 60, max = o.max || 165, act = o.act || (() => ({})), tr = new Tracker(goal), b = new Buddy({ goal, soft: o.soft !== false, top: o.off ? null : o.max ? Math.round(max / .93) : 189, // 가상 러너의 실제 최대 심박수
      metres: o.metres || 0, ...o.opt, duel: { on: !!o.duel, final: !!o.duel, rand: rnd, ...o.opt?.duel } });
-  tr.start(0); let x = 0, h = 20, v = 0, hr = 90, nx = 0, ny = 0, habit = 1000 / (o.pace || o.can); const says = [], r = { far: 0, maxGap: -99, minGap: 99, downs: 0, ups: 0, lines: says }; let worst = 0, slowly = 0, push = 0, was = '', risk = 0; const du = b.duel;
+  tr.start(0); let x = 0, h = 20, v = 0, hr = 90, nx = 0, ny = 0, habit = 1000 / (o.pace || o.can); const says = [], r = { far: 0, maxGap: -99, minGap: 99, downs: 0, ups: 0, lines: says, starts: [] }; let was2 = ''; let worst = 0, slowly = 0, push = 0, was = '', risk = 0; const du = b.duel;
   for (let i = 0; i < T * 4; i++) {
     const t = i / 4, a = act(t), can = 1000 / o.can * (1 - (o.tire || 0) * t / T), g = a.grade || 0, hill = g > 0 ? 1 / (1 + 3.2 * g) : 1, f = b.friend;
     let want = Math.min(can * (f.phase === 'pull' ? 1.03 : 1), habit); if (o.follow && b.gap > -2 && b.gap < 12) want += (Math.min(can * (f.phase === 'pull' ? 1.03 : 1), f.v + b.gap * .05) - want) * o.follow;
     if (du.phase !== was) { if (du.racing) push = o.fight === undefined ? 0 : o.fight + norm() * .03; was = du.phase; r.duels = (r.duels || 0) + (du.phase === 'race'); if (du.phase === 'ask' && risk > 40) r.bad = '위험할 때 승부를 걺'; } risk = !o.off && hr > max || a.walk || a.stop || Math.abs(g) > .035 ? risk + .25 : 0; if (du.racing) want *= 1 + push; if (o.wrap && t === o.wrap) r.wrapAt = b.wrap(tr.distance(t * 1000)) && tr.distance(t * 1000); if (o.tap && t === o.tap) b.ease(tr.distance(t * 1000)); if (o.quit && t === o.quit) { r.may = b.mayAsk(t, tr.distance(t * 1000)); if (r.may) b.asked = tr.distance(t * 1000); }
+    if (b.reps?.live) want = b.reps.phase === 'go' ? can : o.stand && b.reps.phase === 'rest' ? 0 : o.stand && b.reps.phase === 'cue' ? (t - b.reps.at > 4 ? can : 0) : o.jog || 2.3;
     want *= hill * (a.v || 1); if (a.walk) want = 1.4; if (a.stop) want = 0; v += (want * (1 + (want ? norm() * .03 : 0)) - v) * .15; x += v * .25; h += v * .25 * g;
     slowly = v < 1.2 ? slowly + .25 : 0; const effort = v / hill / (1000 / o.can); hr += ((o.rest || 70) + 95 * Math.min(1.25, effort) - hr) * .25 / 35;
     if (!a.dark) {
@@ -23,12 +24,13 @@ function run(o) {
     const s = b.tick(t, .25, { mine: tr.distance(now), speed: tr.speed, live, beat, cadence: o.cadence ? (v < .5 ? 0 : v < 1.9 ? 110 : 172) : null, height: o.watch ? null : tr.alt });
     if (s) { const near = b.gap, d = s.say === 'dist' ? s.pick : s.then?.[0][0] === 'dist' ? s.then[0][1] : null; if (d !== null && Math.abs(Math.min(near, 1000) - (d + 1) * 50) > 32) r.bad = `틀린 거리 ${near.toFixed(0)}m ${(d + 1) * 50}`; if (s.say === 'seen' && (near > 33 || near < 5)) r.bad = '틀린 보인다 ' + near.toFixed(0);
       says.push({ t, ...s }); if (s.say === 'lower') r.downs++; if (s.say === 'raise' || s.say === 'orig') r.ups++; if (s.pace && !(s.pace >= 190 && s.pace <= 630 && s.pace % 10 === 0)) r.bad = '말할 수 없는 페이스 ' + s.pace; if (/lower|raise|pull/.test(s.say) && slowly > 8) r.bad = '멈추거나 걷는데 ' + s.say; }
-    const gap = f.d - tr.distance(now); if (!Number.isFinite(gap)) { r.bad = '숫자 오류'; break; } if (f.goal < goal && !b.past) r.bad = '처음보다 빠른 목표';
+    if (b.reps) { if (b.reps.phase === 'go' && was2 !== 'go') r.starts.push(f.d - tr.distance(now)); was2 = b.reps.phase; }
+    const gap = f.d - tr.distance(now); if (!Number.isFinite(gap)) { r.bad = '숫자 오류'; break; } if (f.goal < goal && !b.past && !b.build) r.bad = '처음보다 빠른 목표';
     r.maxGap = Math.max(r.maxGap, gap); r.minGap = Math.min(r.minGap, gap); worst = gap > 25 ? worst + .25 : 0; r.far = Math.max(r.far, worst);
   }
   r.goal = b.friend.goal; r.err = Math.abs(tr.distance(T * 1000) / x - 1); r.close = says.slice(1).some((s, i) => s.t - says[i].t < 4 && !/start|last|done|fin|go|ten|win|lose|skip|sprint|heart/.test(s.say)); r.rate = says.length / o.min; r.has = k => says.some(s => s.say === k); r.count = k => says.filter(s => s.say === k).length;
   r.picks = k => says.filter(s => s.say === k).map(s => s.pick); r.far100 = says.filter(s => s.say === 'dist' && s.pick > 2).length;
-  r.won = du.won; r.lost = du.lost; r.edge = du.edge; r.facts = b.log.facts({ d: tr.distance(T * 1000), s: T, best: o.best, last: o.last }); r.p = b.log.p; r.log = says.map(s => Math.round(s.t) + s.say + (s.pace ? pace(s.pace) : '')).join(' '); return r;
+  r.reps = b.reps?.done || []; r.rp = b.reps; r.b = b; r.won = du.won; r.lost = du.lost; r.edge = du.edge; r.facts = b.log.facts({ d: tr.distance(T * 1000), s: T, best: o.best, last: o.last }); r.p = b.log.p; r.log = says.map(s => Math.round(s.t) + s.say + (s.pace ? pace(s.pace) : '')).join(' '); return r;
 }
 
 const between = (a, b) => t => t > a && t < b, hillAt = (a, b, g) => t => between(a, b)(t) ? { grade: g } : {};
@@ -98,6 +100,18 @@ const cases = [
   ['말수: 5km 느림', { can: 345, min: 30, metres: 5000, duel: 1, fight: .04, soft: false }, r => r.lines.length <= 12],
   ['말수: 자유 잘 맞춤, 승부 없음', { can: 325, pace: 330, follow: .7, min: 30, soft: false }, r => r.lines.length <= 5],
   ['같이 가기에는 없음', { can: 360, pace: 360, min: 30 }, r => !['dist', 'tip', 'drift', 'closer', 'seen'].some(k => r.has(k))],
+  ['빌드업 5km, 끝까지 따라감', { can: 320, pace: 330, follow: .95, min: 32, metres: 5000, soft: false, opt: { build: 10 } }, r => r.goal === 330 && r.b.friend.base === 330 && r.maxGap < 25 && r.has('done') && r.lines.length <= 9],
+  ['빌드업 5km, 뒤로 갈수록 못 버팀', { can: 350, pace: 390, follow: .9, min: 32, metres: 5000, soft: false, opt: { build: 15 } }, r => r.goal === 330 && r.maxGap > 35],
+  ['빌드업, 같이 가기', { can: 350, pace: 350, follow: .7, min: 32, metres: 5000, opt: { build: 15 } }, r => r.goal >= 330 && r.maxGap < 35],
+  ['빌드업 12km', { can: 320, pace: 392, follow: .95, min: 70, metres: 12000, soft: false, opt: { build: 10 } }, r => r.goal === 330 && r.maxGap < 30],
+  ['인터벌 400m 6번', { goal: 300, can: 300, min: 32, soft: false, opt: { reps: { n: 6, dist: 400, rest: 200, warm: 1000 } } }, r => r.reps.length === 6 && r.reps.every(x => Math.abs(x.gap) < 25 && x.m >= 400 && x.m < 410) && r.count('repgo') === 5 && r.count('replast') === 1 && r.count('represt') === 5 && r.count('repend') === 1 && r.lines.length <= 15],
+  ['인터벌, 느린 사람도 다시 나란히', { goal: 300, can: 350, min: 40, soft: false, opt: { reps: { n: 5, dist: 1000, rest: 200, warm: 0 } } }, r => r.reps.length === 5 && r.reps.every(x => x.gap > 60 && x.gap < 230) && r.starts.every(g => Math.abs(g) < 2.5) && !r.has('dist')],
+  ['인터벌, 같이 가기', { goal: 300, can: 350, min: 30, opt: { reps: { n: 6, dist: 400, rest: 200, warm: 0 } } }, r => r.reps.length === 6 && r.reps.every(x => x.gap < 14)],
+  ['인터벌, 서서 쉼', { goal: 300, can: 300, min: 30, stand: true, soft: false, opt: { reps: { n: 6, dist: 400, rest: 200, warm: 400 } } }, r => r.reps.length === 6 && r.starts.every(g => Math.abs(g) < 3) && r.lines.length <= 15 && r.reps.every(x => x.gap < 30)],
+  ['인터벌, 신호 끊김', { goal: 300, can: 300, min: 32, soft: false, opt: { reps: { n: 6, dist: 400, rest: 200, warm: 400 } }, act: t => between(400, 440)(t) || between(700, 730)(t) ? { dark: 1 } : {} }, r => r.reps.length === 6 && r.reps.every(x => Math.abs(x.gap) < 80)],
+  ['인터벌, 빠르게 뛰다 멈춤', { goal: 300, can: 300, min: 35, soft: false, opt: { reps: { n: 4, dist: 800, rest: 400, warm: 0 } }, act: t => between(60, 100)(t) ? { stop: 1 } : {} }, r => r.reps.length === 4 && r.reps[0].gap > 80 && Math.abs(r.reps[1].gap) < 30],
+  ['인터벌, 중간에 오늘 힘들어', { goal: 300, can: 300, min: 30, soft: false, tap: 700, opt: { reps: { n: 6, dist: 400, rest: 200, warm: 0 } } }, r => r.reps.length < 6 && r.lines.every(s => s.t < 700 || !/rep/.test(s.say)) && r.goal > 300],
+  ['인터벌, 심박수가 높으면 더 쉼', { goal: 300, can: 300, rest: 95, max: 160, min: 40, soft: false, opt: { reps: { n: 6, dist: 400, rest: 200, warm: 0 } } }, r => r.reps.length === 6 && r.count('heart') <= 3],
   ['시작하자마자 마무리', { can: 328, pace: 330, min: 10, wrap: 60 }, r => r.has('done') && !r.has('duel')],
   ['30분 정하기', { can: 328, pace: 330, min: 35, duel: 1, opt: { time: 1800 } }, r => { const e = r.lines.find(s => /fin|done/.test(s.say)); return r.count('half') === 1 && r.has('last') && e && Math.abs(e.t - 1800) < 40; }],
   ['30분, 걷다 뛰다', { can: 328, pace: 330, min: 40, opt: { time: 1800 }, act: t => t % 300 > 200 ? { walk: 1 } : {} }, r => { const e = r.lines.find(s => /fin|done/.test(s.say)); return e && Math.abs(e.t - 1800) < 120; }],
