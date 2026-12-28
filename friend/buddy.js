@@ -202,8 +202,8 @@ class Behind {
 }
 
 // 말수. [한 번 달릴 때 최대 횟수, 다시 말하기까지 초]. 앞뒤 위치는 발소리로 알 수 있으니 말하지 않는다. 없는 것은 늘 말한다
-const TALK = { side: [0], behind: [0], close: [0], back: [0], far: [0], ten: [0], top: [0], pass: [2, 600], caught: [2, 600], chase: [1], early: [1], steady: [1], tough: [2, 600], hill: [2, 600], again: [2, 600], stop: [2, 600], walk: [2, 600], up: [2, 600], rest: [1], easy: [2, 600], wait: [3, 420], pull: [2, 600], heart: [5, 240], tip: [2, 240], drift: [2, 240], closer: [99, 75], lost: [3, 300], found: [2, 300] };
-const CHAT = /^(pass|caught|chase|steady|tough|hill|again|up|rest|easy|pull)$/; // 급하지 않은 말. 다른 말을 한 지 1분이 지나야 한다
+const TALK = { side: [0], behind: [0], close: [0], back: [0], far: [0], ten: [0], top: [0], chunk: [0], rest: [0], steady: [0], pass: [1], caught: [1], chase: [1], early: [1], tough: [1], hill: [1], again: [1], stop: [1], walk: [1], up: [1], pull: [1], easy: [1], bonus: [1], tip: [1], drift: [1], seen: [2, 600], wait: [2, 600], heart: [3, 480], dist: [4, 150], closer: [3, 240], lost: [2, 600], found: [1] };
+const CHAT = /^(pass|caught|chase|tough|hill|again|stop|walk|up|easy|pull|wait|tip|drift)$/; // 급하지 않은 말. 다른 말을 한 지 2분이 지나야 한다
 
 // 달리는 중의 상황을 가린다: run 달리기, walk 걷기, stop 멈춤, lost 신호 끊김
 class Buddy {
@@ -232,7 +232,7 @@ class Buddy {
   tick(t, dt, o) {
     const s = this.think(t, dt, o), f = this.friend; this.tire(t, dt, o.mine);
     if (!s) return null; const [most, wait] = TALK[s.say] || [], key = s.say === 'caught' ? 'pass' : s.say, u = this.used[key] ||= { n: 0, at: -1e9 };
-    if (most !== undefined && !(s.say === 'far' && !f.soft && !u.n) && !(s.say === 'closer' && s.then) && (u.n >= most || t - u.at < (wait || 0) || CHAT.test(s.say) && t - this.spoke < 60)) return null;
+    if (most !== undefined && (u.n >= most || t - u.at < (wait || 0) || CHAT.test(s.say) && t - this.spoke < 120)) return null;
     u.n++; u.at = this.spoke = t; return s;
   }
   // 친구도 오르막과 후반에는 숨이 찬다. 0 편함 ~ 1 몹시 힘듦
@@ -315,7 +315,7 @@ class Buddy {
     if (this.past) { if (!whole) return; const s = this.past.time(mine) - t, a = Math.abs(s); if (a >= 10 && !(s < 0 && this.gap > 100)) this.queue = { say: (s > 0 ? 'ahead' : 'behind') + this.who, then: s > 0 ? [['fast', a >= 180 ? 7 : a >= 120 ? 6 : a >= 60 ? 5 : Math.floor(a / 10) - 1]] : null, at: t, keep: 40 }; return; }
     if (this.least && !this.leastSaid && mine >= this.least) { this.leastSaid = true; this.queue = { say: 'least', at: t, keep: 60 }; return; }
     if (this.time && !this.halfSaid && this.time >= 1200 && t >= this.time / 2) { this.halfSaid = true; this.tell(t, 'half', 1e9, { keep: 40 }); return; }
-    if (this.open && !L && whole && n <= 21) { this.queue = { say: 'kms', pick: n - 1, then: this.behind.on && this.gap > 100 ? [['dist', 0]] : null, at: t, keep: 40 }; return; } // 스스로 판단할 수 있게 1km 마다 거리를 알려 준다
+    if (this.open && !L && whole && n % 2 === 0 && n <= 21) { this.queue = { say: 'kms', pick: n - 1, then: this.behind.on && this.gap > 100 ? [['dist', 0]] : null, at: t, keep: 40 }; return; } // 스스로 판단할 수 있게 2km 마다 거리를 알려 준다
     if (this.open || L < 3000 || this.queue) return;
     if (!this.halfSaid && mine >= L / 2) { this.halfSaid = true; this.tell(t, 'half', 1e9, { keep: 40 }); }
     else if (whole && this.chunks < 3 && mine > L * .3 && mine < L * .85 && Math.abs(mine - L / 2) > 300 && L - mine > 900) { this.chunks++; this.tell(t, 'chunk', 0, { keep: 30 }); }

@@ -1,7 +1,7 @@
 // 승부, 지난 기록과 달리기, 칭찬, 전적. 화면이나 소리와 분리해 두어 test/ 에서 시험한다.
 
 // 짧은 승부. 내 지금 속도보다 조금 빠른 친구와 겨룬다. 이기면 다음엔 조금 어렵게, 지면 더 쉽게 바꿔 열 번에 여섯 번쯤 이기게 한다
-const DUEL = { from: 600, every: 420, len: 60, sprint: 150, up: .008, down: .012, min: .01, max: .1 };
+const DUEL = { from: 600, every: 900, len: 60, sprint: 150, up: .008, down: .012, min: .01, max: .1 };
 class Duel {
   constructor({ on = true, final = true, edge = .035, from = DUEL.from, rand = Math.random } = {}) { this.on = on; this.final = final; this.edge = edge; this.rand = rand; this.next = from + (from >= DUEL.from ? rand() * 180 : 0); this.phase = ''; this.won = this.lost = this.skips = 0; this.last = ''; }
   get racing() { return this.phase === 'race' || this.phase === 'sprint'; }
