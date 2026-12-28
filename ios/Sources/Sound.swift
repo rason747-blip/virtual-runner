@@ -18,7 +18,7 @@ final class Sound {
     private func data(_ name: String) -> NSData? { Files.url(name).flatMap { NSData(contentsOf: $0) } }
     func start() -> Bool {
         if !loaded {
-            guard let h = data("hrtf.bin"), fa_init(h.bytes, h.length) != 0, let s = data("sfx.mp3"), fa_load(Int32(FA_SFX), s.bytes, s.length) != 0 else { return false }
+            guard let s = data("sfx.mp3"), fa_load(Int32(FA_SFX), s.bytes, s.length) != 0 else { return false }
             files = [s]; loaded = true
         }
         Log.put("소리 준비"); wanted = true; idle = Date(); let ok = run(); Log.put("소리 시작 \(ok)"); return ok
@@ -39,6 +39,8 @@ final class Sound {
         } catch { Log.put("소리 오류 \(error.localizedDescription)"); return false }
     }
     private func revive() { if wanted { tried = Date(); _ = run() } }
+    /// 귀 울림 표를 고른다(1~5)
+    func ears(_ k: Int32) -> Bool { guard let h = data("ears-\(k).bin") else { return false }; return fa_init(h.bytes, h.length) != 0 }
     func voice(_ v: String) -> Bool {
         guard let a = data(v + ".mp3"), let b = data("lead-\(v).mp3"), fa_load(Int32(FA_ONE), a.bytes, a.length) != 0, fa_load(Int32(FA_TWO), b.bytes, b.length) != 0 else { return false }
         files = [files[0], a, b]; return true

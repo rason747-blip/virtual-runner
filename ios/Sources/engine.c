@@ -11,18 +11,21 @@
 #define MAXTAP 512
 #define PI 3.14159265358979f
 typedef struct { float b0, b1, b2, a1, a2, x1, x2, y1, y2; } Biquad;
-typedef struct { const float *buf; int n; double pos; float rate, gain; int wait; int breath; } Shot; // 발소리와 숨소리 한 번
-typedef struct { int age; float f0, gain; } Thump;                                               // 발이 닿는 낮은 울림
+typedef struct { const float *buf; int n; double pos; float rate, gain; int wait; int kind; } Shot; // 발소리와 숨소리 한 번
+typedef struct { int age, foot; float f0, gain; } Thump;                                               // 발이 닿는 낮은 울림
 typedef struct { _Atomic int state; float *buf; int n, pos, wait; } Word;                          // 0 빈칸 1 재생 2 그만 3 끝남
-typedef struct { float hist[2 * MAXTAP]; int at; int cell; float mix; float cur[2][MAXTAP]; int fresh; } Pan;
+typedef struct { float hist[2 * MAXTAP]; int at; float cur[2][MAXTAP]; int fresh; } Pan;
 
-static struct { int points, taps; float scale; const float *ir; } H;  // ir[방향][높이][귀][taps]
+#define WET 8192
+// 자리마다 왼발, 오른발(feet 칸씩), 머리(head 칸)에서 두 귀까지의 울림. wet 은 옅은 바깥 울림의 [귀][시각, 크기]
+typedef struct { int points, feet, head, n; float step; int *at; float *amp, *ir; } Table;
+static _Atomic(Table *) table;
 static mp3dec_ex_t dec[FA_SLOTS]; static int ready[FA_SLOTS];
 static float *sfx; static int sfxN;
 static struct { int at, n; } spot[FA_CLOTH + 1][32]; static _Atomic int count[FA_CLOTH + 1];
 static _Atomic float gGap = 3, gHeard = 3, gCad = 180, gEffort = 0; static _Atomic int gOn, gQuiet, gFirm, gOne, gMale;
 static Shot shots[24]; static Thump thumps[6]; static Word words[12];
-static Biquad low, dull, tone; static Pan foot, head;
+static Biquad low[2], dull[2], tone, hp, lp; static Pan foot[2], head; static float send[WET]; static int sendAt; static float wetF, wetH;
 static float gap = 3, near = 3, bus, duck = 1, breath, cloth, talk = 1.15f, lean, headLean, dullDb, toneDb, lowHz = 12000;
 static double next = .1 * FA_RATE; static int step, lastStep = -1, puff, out = 1, hard; static uint32_t seed = 2463534242u;
 static float outL[B], outR[B]; static int left = 0;
@@ -33,11 +36,12 @@ static float dB(float x) { return x ? 20 * log10f(x) : -1000; }
 static float undB(float d) { return powf(10, .05f * d); }
 
 int fa_init(const void *p, size_t bytes) {
-  const int32_t *h = p; if (bytes < 12) return 0; H.points = h[0]; H.taps = h[1]; memcpy(&H.scale, h + 2, 4);
-  if (H.taps > MAXTAP || bytes != 12 + sizeof(int16_t) * (size_t)H.points * 4 * H.taps) return 0;
-  size_t n = (size_t)H.points * 4 * H.taps; float *f = malloc(n * sizeof *f); if (!f) return 0; const int16_t *s = (const int16_t *)(h + 3);
-  for (size_t i = 0; i < n; i++) f[i] = s[i] * H.scale;
-  H.ir = f; foot.fresh = head.fresh = 1; return 1;
+  int32_t h[6]; float g[2]; if (bytes < 32) return 0; memcpy(h, p, 24); memcpy(g, (const char *)p + 24, 8); size_t P = h[1], F = h[2], T = h[3], n = h[4], N = P * (4 * F + 2 * T);
+  if (h[0] != 0x32524145 || h[1] < 2 || h[1] > 999 || h[2] < 1 || h[2] > MAXTAP || h[3] < 1 || h[3] > MAXTAP || h[4] < 0 || h[4] > 999 || bytes != 32 + 8 * n + 2 * N) return 0;
+  Table *t = malloc(sizeof *t); if (!t) return 0; *t = (Table){ h[1], h[2], h[3], h[4], g[0], malloc((2 * n + 1) * sizeof(int)), malloc((2 * n + 1) * sizeof(float)), malloc(N * sizeof(float)) }; if (!t->at || !t->amp || !t->ir) return 0;
+  const int16_t *s = (const int16_t *)((const char *)p + 32); for (size_t i = 0; i < 2 * n; i++) { t->at[i] = s[2 * i] < WET - 2 * B ? s[2 * i] : WET - 2 * B; t->amp[i] = s[2 * i + 1] / 32767.f; }
+  s += 4 * n; for (size_t i = 0; i < N; i++) t->ir[i] = s[i] * g[1];
+  static Table *old; Table *was = atomic_exchange(&table, t); if (old) { free(old->at); free(old->amp); free(old->ir); free(old); } old = was; return 1; // 방금까지 쓰던 표는 다음에 바꿀 때 지운다
 }
 // mp3 조각을 풀어 44.1 kHz 로 바꾼다
 static float *cut(int slot, double at, double len, int *n) {
@@ -81,6 +85,10 @@ static void lowpass(Biquad *q, float hz) { // Web Audio 와 같은 식, Q = 1 dB
   float w = 2 * PI * hz / FA_RATE, a = sinf(w) / 2 * powf(10, -1 / 20.f), c = cosf(w), n = 1 / (1 + a);
   q->b0 = q->b2 = (1 - c) / 2 * n; q->b1 = (1 - c) * n; q->a1 = -2 * c * n; q->a2 = (1 - a) * n;
 }
+static void highpass(Biquad *q, float hz) {
+  float w = 2 * PI * hz / FA_RATE, a = sinf(w) / 2 * powf(10, -1 / 20.f), c = cosf(w), n = 1 / (1 + a);
+  q->b0 = q->b2 = (1 + c) / 2 * n; q->b1 = -(1 + c) * n; q->a1 = -2 * c * n; q->a2 = (1 - a) * n;
+}
 static void shelf(Biquad *q, float hz, float db) {
   float A = powf(10, db / 40), w = 2 * PI * hz / FA_RATE, c = cosf(w), s = sinf(w) * sqrtf(2 * A), n = 1 / ((A + 1) - (A - 1) * c + s); // 2·alpha·√A, S = 1
   q->b0 = A * ((A + 1) + (A - 1) * c + s) * n; q->b1 = -2 * A * ((A - 1) + (A + 1) * c) * n; q->b2 = A * ((A + 1) + (A - 1) * c - s) * n;
@@ -90,14 +98,14 @@ static void filter(Biquad *q, float *v) {
   for (int i = 0; i < B; i++) { float x = v[i], y = q->b0 * x + q->b1 * q->x1 + q->b2 * q->x2 - q->a1 * q->y1 - q->a2 * q->y2; q->x2 = q->x1; q->x1 = x; q->y2 = q->y1; q->y1 = fabsf(y) < 1e-15f ? 0 : y; v[i] = y; }
 }
 // 한 줄로 이은 친구의 자리(앞뒤 거리)에 맞는 귀 울림을 입힌다. 움직일 때는 앞뒤 값을 섞어 매끄럽게 넘긴다
-static void pan(Pan *p, int height, const float *in, float *l, float *r) {
+static void pan(const Table *H, Pan *p, int kind, const float *in, float *l, float *r) {
 #if defined(__clang__)
 #pragma clang fp reassociate(on) contract(fast)  // 여러 개씩 묶어 계산하게 한다
 #endif
-  int T = H.taps; float u = clampf(asinhf(gap / .6f) / .1f + (H.points - 1) / 2.f, 0, H.points - 1.001f); int c = (int)u; float m = u - c, now[2][MAXTAP];
-  for (int e = 0; e < 2; e++) { const float *a = H.ir + ((c * 2 + height) * 2 + e) * T, *b = a + 4 * T; for (int k = 0; k < T; k++) now[e][k] = a[k] + (b[k] - a[k]) * m; }
-  if (p->fresh) { memcpy(p->cur, now, sizeof now); p->fresh = 0; }
-  int same = !memcmp(p->cur[0], now[0], T * sizeof(float));
+  int T = kind == 2 ? H->head : H->feet, row = 4 * H->feet + 2 * H->head; float u = clampf(asinhf(gap / .6f) / H->step + (H->points - 1) / 2.f, 0, H->points - 1.001f); int c = (int)u; float m = u - c, now[2][MAXTAP];
+  for (int e = 0; e < 2; e++) { const float *a = H->ir + c * row + (kind * 2 * H->feet) + e * T, *b = a + row; for (int k = 0; k < T; k++) now[e][k] = a[k] + (b[k] - a[k]) * m; }
+  if (p->fresh) { for (int e = 0; e < 2; e++) memcpy(p->cur[e], now[e], T * sizeof(float)); p->fresh = 0; }
+  int same = !memcmp(p->cur[0], now[0], T * sizeof(float)) && !memcmp(p->cur[1], now[1], T * sizeof(float));
   for (int i = 0; i < B; i++) {
     p->at = p->at ? p->at - 1 : T - 1; p->hist[p->at] = p->hist[p->at + T] = in[i]; const float *h = p->hist + p->at; float f = (i + 1.f) / B;
     for (int e = 0; e < 2; e++) { float a = 0, b = 0; const float *n = now[e], *o = p->cur[e];
@@ -105,7 +113,7 @@ static void pan(Pan *p, int height, const float *in, float *l, float *r) {
       if (!same) { for (int k = 0; k < T; k++) b += h[k] * o[k]; a = b + (a - b) * f; }
       (e ? r : l)[i] = a; }
   }
-  memcpy(p->cur, now, sizeof now);
+  for (int e = 0; e < 2; e++) memcpy(p->cur[e], now[e], T * sizeof(float));
 }
 
 // 큰 소리를 눌러 주는 압축기. WebKit DynamicsCompressorKernel(Google, Apple / BSD)의 계산을 옮겼다
@@ -137,12 +145,13 @@ static void compress(float *l, float *r) {
   }
 }
 
-static void play(int kind, int at, float gain, float rate, int isBreath) {
+static void play(int kind, int at, float gain, float rate, int to) {
   int n = atomic_load(&count[kind]); if (!n) return; int i; do i = (int)(rnd() * n); while (kind == FA_STEP && n > 1 && i == lastStep); if (kind == FA_STEP) lastStep = i;
-  for (int s = 0; s < 24; s++) if (!shots[s].buf) { shots[s] = (Shot){ sfx + spot[kind][i].at, spot[kind][i].n, 0, rate, gain, at, isBreath }; return; }
+  for (int s = 0; s < 24; s++) if (!shots[s].buf) { shots[s] = (Shot){ sfx + spot[kind][i].at, spot[kind][i].n, 0, rate, gain, at, to }; return; }
 }
 static void block(void) {
-  float steps[B] = { 0 }, voice[B] = { 0 }, talking = 0, a, l1[B], r1[B], l2[B], r2[B]; int on = gOn, firm = gFirm, male = gMale, one = gOne;
+  const Table *H = atomic_load_explicit(&table, memory_order_acquire); static const Table *was; if (H != was) { was = H; foot[0].fresh = foot[1].fresh = head.fresh = 1; }
+  float steps[2][B] = { { 0 } }, wl[B] = { 0 }, wr[B] = { 0 }, l3[B], r3[B], voice[B] = { 0 }, talking = 0, a, l1[B], r1[B], l2[B], r2[B]; int on = gOn, firm = gFirm, male = gMale, one = gOne;
   for (int i = 0; i < 12; i++) { int s = atomic_load_explicit(&words[i].state, memory_order_acquire); if (s == 2) atomic_store_explicit(&words[i].state, 3, memory_order_release); else if (s == 1) talking = 1; }
 #define GO(v, to, sec) v += ((to) - v) * (1 - expf(-B / (FA_RATE * (sec))))
   GO(near, gHeard, .1f); GO(gap, gGap, .1f); a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1), front = clampf(-z / 2, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
@@ -154,26 +163,33 @@ static void block(void) {
   while (on && next < B) { // 다음 발걸음
     int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = gEffort, want = gHeard, l = (firm ? step % 4 ? 1.05f : 1.6f : .85f + rnd() * .3f) / powf(1 + want / 5, 1.15f), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2;
     if (cad > 0) { // 멈춰 서 있을 때는 숨소리만 낸다
-      for (int i = 0; i < 6; i++) if (!thumps[i].gain) { thumps[i] = (Thump){ -t, lf ? 118 : 106, .5f * l }; break; }
-      play(FA_STEP, t, 1.5f * l, (lf ? 1.05f : .98f) * (.95f + rnd() * .1f), 0);
-      play(FA_CLOTH, t + (int)(iv * .4f * FA_RATE), .5f * (.7f + rnd() * .6f), .9f + rnd() * .2f, 2);
+      for (int i = 0; i < 6; i++) if (!thumps[i].gain) { thumps[i] = (Thump){ -t, lf, lf ? 118 : 106, .5f * l }; break; }
+      play(FA_STEP, t, 1.5f * l, (lf ? 1.05f : .98f) * (.95f + rnd() * .1f), lf);
+      play(FA_CLOTH, t + (int)(iv * .4f * FA_RATE), .5f * (.7f + rnd() * .6f), .9f + rnd() * .2f, 3);
     }
     hard = eff > (hard ? .4f : .55f); int blow = ++puff >= (hard || cad <= 0 ? 2 : 3); if (blow) { puff = 0; out ^= 1; } int c = out; // 편할 때는 세 걸음마다, 힘들 때는 두 걸음마다 숨을 쉰다
-    if (blow && !talking) play((c ? FA_OUT : FA_IN) + (male ? 3 : 0), t, (c ? .5f : .3f) * (1 + .5f * eff) * (.85f + rnd() * .3f), (male && !c ? .84f : 1) * (.96f + rnd() * .1f), 1);
+    if (blow && !talking) play((c ? FA_OUT : FA_IN) + (male ? 3 : 0), t, (c ? .5f : .3f) * (1 + .5f * eff) * (.85f + rnd() * .3f), (male && !c ? .84f : 1) * (.96f + rnd() * .1f), 2);
     step++; next += iv * (1 + (firm ? 0 : (rnd() - .5f) * .03f)) * FA_RATE;
   }
   if (on) next -= B;
   for (int s = 0; s < 6; s++) { Thump *h = &thumps[s]; if (!h->gain) continue; // 소리 높이가 118 → 46 Hz 로 떨어진다
     for (int i = 0; i < B; i++, h->age++) { if (h->age < 0) continue; float t = (float)h->age / FA_RATE; if (t >= .12f) { h->gain = 0; break; }
       float r = logf(46 / h->f0) / .08f, ph = t < .08f ? h->f0 * (expf(r * t) - 1) / r : h->f0 * (46 / h->f0 - 1) / r + 46 * (t - .08f), g = t < .004f ? h->gain * t / .004f : t < .1f ? h->gain * powf(.0001f / h->gain, (t - .004f) / .096f) : .0001f;
-      steps[i] += g * sinf(2 * PI * ph); } }
-  for (int s = 0; s < 24; s++) { Shot *h = &shots[s]; if (!h->buf) continue; float *o = h->breath ? voice : steps;
-    for (int i = 0; i < B; i++) { if (h->wait > 0) { h->wait--; continue; } int k = (int)h->pos; if (k + 1 >= h->n) { h->buf = NULL; break; } float f = (float)(h->pos - k); o[i] += h->gain * (h->buf[k] + (h->buf[k + 1] - h->buf[k]) * f) * (h->breath == 1 ? b0 + (breath - b0) * i / B : h->breath ? c0 + (cloth - c0) * i / B : 1); h->pos += h->rate; } }
+      steps[h->foot][i] += g * sinf(2 * PI * ph); } }
+  for (int s = 0; s < 24; s++) { Shot *h = &shots[s]; if (!h->buf) continue; float *o = h->kind > 1 ? voice : steps[h->kind];
+    for (int i = 0; i < B; i++) { if (h->wait > 0) { h->wait--; continue; } int k = (int)h->pos; if (k + 1 >= h->n) { h->buf = NULL; break; } float f = (float)(h->pos - k); o[i] += h->gain * (h->buf[k] + (h->buf[k + 1] - h->buf[k]) * f) * (h->kind == 2 ? b0 + (breath - b0) * i / B : h->kind == 3 ? c0 + (cloth - c0) * i / B : 1); h->pos += h->rate; } }
   for (int s = 0; s < 12; s++) { Word *w = &words[s]; if (atomic_load_explicit(&w->state, memory_order_acquire) != 1) continue;
     for (int i = 0; i < B; i++) { if (w->wait > 0) { w->wait--; continue; } if (w->pos >= w->n) { atomic_store_explicit(&w->state, 3, memory_order_release); break; } voice[i] += w->buf[w->pos++] * (t0 + (talk - t0) * i / B); } }
-  lowpass(&low, lowHz); shelf(&dull, 3000, dullDb); shelf(&tone, 3500, toneDb); filter(&low, steps); filter(&dull, steps); filter(&tone, voice);
-  if (one || !H.ir) { memcpy(l1, steps, sizeof l1); memcpy(r1, steps, sizeof r1); memcpy(l2, voice, sizeof l2); memcpy(r2, voice, sizeof r2); } else { pan(&foot, 0, steps, l1, r1); pan(&head, 1, voice, l2, r2); }
-  for (int i = 0; i < B; i++) { float f = (i + 1.f) / B, g = bus0 + (bus * duck - bus0) * f, x = one ? 1 : 1 - (le0 + (lean - le0) * f), y = one ? 1 : 1 - (hl0 + (headLean - hl0) * f); outL[i] = l1[i] * g * x + l2[i] * y; outR[i] = r1[i] * g + r2[i]; } // 친구는 오른쪽에 있다
+  float f0 = wetF, h0 = wetH; GO(wetF, on ? .09f * sqrtf(1 + near / 5) : 0, .1f); GO(wetH, .06f, .1f);
+  for (int k = 0; k < 2; k++) { lowpass(&low[k], lowHz); shelf(&dull[k], 3000, dullDb); filter(&low[k], steps[k]); filter(&dull[k], steps[k]); } shelf(&tone, 3500, toneDb); filter(&tone, voice);
+  if (one || !H) { for (int i = 0; i < B; i++) l1[i] = r1[i] = steps[0][i] + steps[1][i]; memcpy(l2, voice, sizeof l2); memcpy(r2, voice, sizeof r2); }
+  else {
+    pan(H, &foot[0], 0, steps[0], l1, r1); pan(H, &foot[1], 1, steps[1], l3, r3); for (int i = 0; i < B; i++) { l1[i] += l3[i]; r1[i] += r3[i]; } pan(H, &head, 2, voice, l2, r2);
+    float s[B]; for (int i = 0; i < B; i++) { float f = (float)i / B; s[i] = (steps[0][i] + steps[1][i]) * (f0 + (wetF - f0) * f) + voice[i] * (h0 + (wetH - h0) * f); } highpass(&hp, 300); lowpass(&lp, 4000); filter(&hp, s); filter(&lp, s); memcpy(send + sendAt, s, sizeof s);
+    for (int e = 0; e < 2; e++) { float *o = e ? wr : wl; for (int k = 0; k < H->n; k++) { int q = (sendAt - H->at[e * H->n + k]) & (WET - 1); float g = H->amp[e * H->n + k]; for (int i = 0; i < B; i++) o[i] += g * send[(q + i) & (WET - 1)]; } }
+    sendAt = (sendAt + B) & (WET - 1);
+  }
+  for (int i = 0; i < B; i++) { float f = (i + 1.f) / B, g = bus0 + (bus * duck - bus0) * f, x = one ? 1 : 1 - (le0 + (lean - le0) * f), y = one ? 1 : 1 - (hl0 + (headLean - hl0) * f); outL[i] = l1[i] * g * x + l2[i] * y + wl[i]; outR[i] = r1[i] * g + r2[i] + wr[i]; } // 친구는 오른쪽에 있다
   compress(outL, outR);
 }
 void fa_render(float *l, float *r, int n) {

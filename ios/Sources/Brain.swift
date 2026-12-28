@@ -53,6 +53,7 @@ final class Brain: NSObject, CLLocationManagerDelegate {
         let share: @convention(block) (String, String) -> Void = { [weak self] t, u in self?.screen?.share(t, u) { ok in self?.call("shared", [ok]) } }
         let audio: @convention(block) () -> Bool = { [weak self] in self?.sound.start() ?? false }
         let voice: @convention(block) (String) -> Bool = { [weak self] v in self?.sound.voice(v) ?? false }
+        let ears: @convention(block) (Int32) -> Bool = { [weak self] k in self?.sound.ears(k) ?? false }
         let spot: @convention(block) (Int32, Int32, Double, Double) -> Void = { k, i, a, l in fa_sound(k, i, Float(a), Float(l)) }
         let say: @convention(block) (Int32, Double, Double, Double) -> Bool = { s, a, l, d in fa_say(s, Float(a), Float(l), Float(d)) != 0 }
         let hush: @convention(block) () -> Void = { fa_hush() }
@@ -64,7 +65,7 @@ final class Brain: NSObject, CLLocationManagerDelegate {
         }
         let log: @convention(block) (String) -> Void = { [weak self] s in self?.log(s) }
         put("post", unsafeBitCast(post, to: AnyObject.self)); put("stored", unsafeBitCast(stored, to: AnyObject.self)); put("store", unsafeBitCast(store, to: AnyObject.self)); put("read", unsafeBitCast(read, to: AnyObject.self)); put("gps", unsafeBitCast(gpsOn, to: AnyObject.self)); put("share", unsafeBitCast(share, to: AnyObject.self)); put("audio", unsafeBitCast(audio, to: AnyObject.self)); put("voice", unsafeBitCast(voice, to: AnyObject.self))
-        put("spot", unsafeBitCast(spot, to: AnyObject.self)); put("say", unsafeBitCast(say, to: AnyObject.self)); put("hush", unsafeBitCast(hush, to: AnyObject.self)); put("talking", unsafeBitCast(talking, to: AnyObject.self)); put("sound", unsafeBitCast(set, to: AnyObject.self)); put("log", unsafeBitCast(log, to: AnyObject.self)); js.setObject(n, forKeyedSubscript: "N" as NSString)
+        put("ears", unsafeBitCast(ears, to: AnyObject.self)); put("spot", unsafeBitCast(spot, to: AnyObject.self)); put("say", unsafeBitCast(say, to: AnyObject.self)); put("hush", unsafeBitCast(hush, to: AnyObject.self)); put("talking", unsafeBitCast(talking, to: AnyObject.self)); put("sound", unsafeBitCast(set, to: AnyObject.self)); put("log", unsafeBitCast(log, to: AnyObject.self)); js.setObject(n, forKeyedSubscript: "N" as NSString)
     }
 
     // 위치
