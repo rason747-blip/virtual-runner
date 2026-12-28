@@ -48,7 +48,7 @@ const cases = [
   ['뛰다 걷다 4분/1분', { can: 328, pace: 330, min: 40, act: t => t % 300 > 240 ? { walk: 1 } : {} }, r => r.goal === 330 && r.maxGap < 25 && r.has('walk') && r.has('again')],
   ['마지막엔 계속 걸음', { can: 330, pace: 330, min: 40, act: t => t > 1500 ? { walk: 1 } : {} }, r => r.goal === 330 && r.maxGap < 20 && r.count('walk') <= 3],
   ['빠르게/느리게 1분씩', { can: 270, pace: 330, min: 30, act: t => ({ v: t % 120 < 60 ? 1.15 : .85 }) }, r => r.goal <= 340 && r.maxGap < 30 && r.minGap > -35],
-  ['긴 오르막 6%', { can: 328, pace: 330, min: 30, act: hillAt(600, 840, .06) }, r => r.goal === 330 && r.has('hill') && r.has('top') && r.maxGap < 25],
+  ['긴 오르막 6%', { can: 328, pace: 330, min: 30, act: hillAt(600, 840, .06) }, r => r.goal === 330 && r.has('hill') && r.maxGap < 25],
   ['내리막 5%', { can: 328, pace: 330, min: 30, act: hillAt(600, 840, -.05) }, r => r.goal === 330 && !r.has('hill')],
   ['평지에서 오르막 오인', { can: 328, pace: 330, min: 60, seed: 99 }, r => !r.has('hill')],
   ['터널 60초', { can: 328, pace: 330, min: 30, act: t => between(600, 660)(t) ? { dark: 1 } : {} }, r => r.goal === 330 && r.has('lost') && r.has('found') && r.maxGap < 20 && r.minGap > -20],

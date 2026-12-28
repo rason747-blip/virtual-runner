@@ -19,12 +19,12 @@ typedef struct { float hist[2 * MAXTAP]; int at; int cell; float mix; float cur[
 static struct { int points, taps; float scale; const float *ir; } H;  // ir[방향][높이][귀][taps]
 static mp3dec_ex_t dec[FA_SLOTS]; static int ready[FA_SLOTS];
 static float *sfx; static int sfxN;
-static struct { int at, n; } spot[FA_KINDS * 2][32]; static _Atomic int count[FA_KINDS * 2];
+static struct { int at, n; } spot[FA_CLOTH + 1][32]; static _Atomic int count[FA_CLOTH + 1];
 static _Atomic float gGap = 3, gHeard = 3, gCad = 180, gEffort = 0; static _Atomic int gOn, gQuiet, gFirm, gOne, gMale;
 static Shot shots[24]; static Thump thumps[6]; static Word words[12];
 static Biquad low, dull, tone; static Pan foot, head;
-static float gap = 3, near = 3, bus, duck = 1, breath, talk = 1.15f, lean, headLean, dullDb, toneDb, lowHz = 12000;
-static double next = .1 * FA_RATE; static int step, lastStep = -1; static uint32_t seed = 2463534242u;
+static float gap = 3, near = 3, bus, duck = 1, breath, cloth, talk = 1.15f, lean, headLean, dullDb, toneDb, lowHz = 12000;
+static double next = .1 * FA_RATE; static int step, lastStep = -1, puff, out = 1, hard; static uint32_t seed = 2463534242u;
 static float outL[B], outR[B]; static int left = 0;
 
 static float rnd(void) { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return (seed >> 8) / 16777216.f; }
@@ -146,18 +146,20 @@ static void block(void) {
   for (int i = 0; i < 12; i++) { int s = atomic_load_explicit(&words[i].state, memory_order_acquire); if (s == 2) atomic_store_explicit(&words[i].state, 3, memory_order_release); else if (s == 1) talking = 1; }
 #define GO(v, to, sec) v += ((to) - v) * (1 - expf(-B / (FA_RATE * (sec))))
   GO(near, gHeard, .1f); GO(gap, gGap, .1f); a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1), front = clampf(-z / 2, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
-  float b0 = breath, t0 = talk, bus0 = bus * duck, le0 = lean, hl0 = headLean;
+  float b0 = breath, c0 = cloth, t0 = talk, bus0 = bus * duck, le0 = lean, hl0 = headLean;
   GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f : 1, talking ? .12f : .3f); GO(lean, .6f / (1 + a / 5), .1f); GO(headLean, .5f / (1 + a / 6), .1f);
   GO(toneDb, 2 * front - 9 * back, .1f); GO(dullDb, 2 * front - 8 * back, .1f); GO(lowHz, fmaxf(1100, 12000 / (1 + near / 5)), .1f);
-  GO(breath, gap < 1.5f ? 1.2f / (1 + fmaxf(0, a - .5f) / 3.5f) : 0, .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28), .1f);
+  GO(breath, clampf((2.5f - gap) / 1.2f, 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / 3.5f), .1f); GO(cloth, expf(-gap * gap / 2.5f), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28), .1f);
   if (!on) next = .1 * FA_RATE;
   while (on && next < B) { // 다음 발걸음
-    int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = gEffort, want = gHeard, l = (firm ? step % 4 ? 1.05f : 1.6f : .85f + rnd() * .3f) / powf(1 + want / 5, 1.15f), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2, c = step % 4;
+    int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = gEffort, want = gHeard, l = (firm ? step % 4 ? 1.05f : 1.6f : .85f + rnd() * .3f) / powf(1 + want / 5, 1.15f), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2;
     if (cad > 0) { // 멈춰 서 있을 때는 숨소리만 낸다
       for (int i = 0; i < 6; i++) if (!thumps[i].gain) { thumps[i] = (Thump){ -t, lf ? 118 : 106, .5f * l }; break; }
       play(FA_STEP, t, 1.5f * l, (lf ? 1.05f : .98f) * (.95f + rnd() * .1f), 0);
+      play(FA_CLOTH, t + (int)(iv * .4f * FA_RATE), .5f * (.7f + rnd() * .6f), .9f + rnd() * .2f, 2);
     }
-    if (!talking && (c == 0 || c == 2)) play((c ? FA_OUT : FA_IN) + (male ? 3 : 0), t, (c ? .5f : .3f) * (1 + eff) * (.85f + rnd() * .3f), (male && !c ? .84f : 1) * (.96f + rnd() * .1f), 1);
+    hard = eff > (hard ? .4f : .55f); int blow = ++puff >= (hard || cad <= 0 ? 2 : 3); if (blow) { puff = 0; out ^= 1; } int c = out; // 편할 때는 세 걸음마다, 힘들 때는 두 걸음마다 숨을 쉰다
+    if (blow && !talking) play((c ? FA_OUT : FA_IN) + (male ? 3 : 0), t, (c ? .5f : .3f) * (1 + .5f * eff) * (.85f + rnd() * .3f), (male && !c ? .84f : 1) * (.96f + rnd() * .1f), 1);
     step++; next += iv * (1 + (firm ? 0 : (rnd() - .5f) * .03f)) * FA_RATE;
   }
   if (on) next -= B;
@@ -166,7 +168,7 @@ static void block(void) {
       float r = logf(46 / h->f0) / .08f, ph = t < .08f ? h->f0 * (expf(r * t) - 1) / r : h->f0 * (46 / h->f0 - 1) / r + 46 * (t - .08f), g = t < .004f ? h->gain * t / .004f : t < .1f ? h->gain * powf(.0001f / h->gain, (t - .004f) / .096f) : .0001f;
       steps[i] += g * sinf(2 * PI * ph); } }
   for (int s = 0; s < 24; s++) { Shot *h = &shots[s]; if (!h->buf) continue; float *o = h->breath ? voice : steps;
-    for (int i = 0; i < B; i++) { if (h->wait > 0) { h->wait--; continue; } int k = (int)h->pos; if (k + 1 >= h->n) { h->buf = NULL; break; } float f = (float)(h->pos - k); o[i] += h->gain * (h->buf[k] + (h->buf[k + 1] - h->buf[k]) * f) * (h->breath ? b0 + (breath - b0) * i / B : 1); h->pos += h->rate; } }
+    for (int i = 0; i < B; i++) { if (h->wait > 0) { h->wait--; continue; } int k = (int)h->pos; if (k + 1 >= h->n) { h->buf = NULL; break; } float f = (float)(h->pos - k); o[i] += h->gain * (h->buf[k] + (h->buf[k + 1] - h->buf[k]) * f) * (h->breath == 1 ? b0 + (breath - b0) * i / B : h->breath ? c0 + (cloth - c0) * i / B : 1); h->pos += h->rate; } }
   for (int s = 0; s < 12; s++) { Word *w = &words[s]; if (atomic_load_explicit(&w->state, memory_order_acquire) != 1) continue;
     for (int i = 0; i < B; i++) { if (w->wait > 0) { w->wait--; continue; } if (w->pos >= w->n) { atomic_store_explicit(&w->state, 3, memory_order_release); break; } voice[i] += w->buf[w->pos++] * (t0 + (talk - t0) * i / B); } }
   lowpass(&low, lowHz); shelf(&dull, 3000, dullDb); shelf(&tone, 3500, toneDb); filter(&low, steps); filter(&dull, steps); filter(&tone, voice);

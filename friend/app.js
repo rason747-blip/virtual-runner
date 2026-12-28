@@ -163,7 +163,7 @@ function tick() {
   if (going) {
     const live = !!tr.last && t - tr.last.t < (watchRuns(t) ? 5000 : 4000), up = watchRuns(t) && !demo ? watch.more?.a : tr.alt;
     const k = bud.tick(el, dt, { mine, speed: tr.speed, live, beat, cadence: c, height: up ?? null, blind: !demo && !!watch.runBy?.cloud && watchRuns(t) && up == null }); gap = snd.gap = bud.gap; snd.heard = bud.heard; if (bud.beat) { beats += bud.beat; beatN++; }
-    snd.cad = bud.cad; snd.effort = bud.duel.racing ? 1 : bud.duel.phase === 'final' ? .7 : Math.max(0, Math.min(1, -gap / 8)); snd.firm = bud.firm > 0;
+    snd.cad = bud.cad; snd.effort = bud.effort; snd.firm = bud.firm > 0;
     if (k) { $('say').textContent = snd.say(k.say, k.pace, k.then, k.pick); if (/^p[a-z]/.test(k.say) && PRAISE[k.say]) spoke = true; }
   }
   if (bud.metres) $('wrap').hidden = true;
