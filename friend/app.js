@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, hr: 'on', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal' };
+const S = { goal: 330, len: 5, hr: 'on', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal' };
 try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; Object.assign(S, o); } catch {}
 S.main = 1; // 기본이 '봐주지 않기'로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
@@ -40,12 +40,14 @@ function ui() {
   $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계가 없어도 됩니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
   $('leadT').textContent = S.lead === 'soft' ? '돌아와 이끌어 주고, 그래도 힘들면 목표를 낮춥니다.' : '끝까지 목표 페이스로 달리고, 멀어지면 거리를 알려 줍니다.';
   const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); off = S.mode === 'run' && gpsId === null; $('start').disabled = !ok && !off; $('start').textContent = ok ? '같이 달리기' : off ? '위치 켜고 달리기' : S.mode === 'run' ? '위치를 찾는 중' : paced ? '페이스 신호를 기다리는 중' : '기기를 연결해 주세요';
-  snd.goal = S.goal; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
+  snd.goal = S.goal; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.fit = S.fit; $('fitBox').hidden = S.ear === 'one'; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
 }
+const fitText = $('fitT').textContent;
 $('setup').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, k = b.parentNode.dataset.k;
   if (d.g) S.goal = Math.max(180, Math.min(600, S.goal + +d.g)); if (d.m) S.len = Math.max(.5, Math.min(100, Math.round((S.len + +d.m) * 100) / 100)); if (d.n) S.mins = Math.max(10, Math.min(300, S.mins + +d.n)); if (d.b) S.top = Math.max(140, Math.min(220, S.top + +d.b));
   if (k) S[k] = d.v; if (d.g || d.m || d.n || d.b || k) ui();
+  if (k === 'fit') { $('fitT').textContent = fitText; snd.pass().catch(() => { $('fitT').textContent = '소리를 받지 못했습니다. 다시 누르세요.'; }); } else snd.stopPass();
 });
 // 숫자를 두 번 눌러 직접 넣은 값. 페이스는 530, 5'30, 5:30 모두 5분 30초로 읽는다
 $('setup').addEventListener('change', e => {
@@ -146,7 +148,7 @@ function plan(isDemo) {
 const facts = () => { const t = Date.now(), a = runs(); return bud.log.facts({ d: tr.distance(t), s: tr.elapsed(t), best: Math.max(0, ...a.map(r => r.d)), last: a.at(-1) || null }); };
 const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : '#c5402a'; };
 async function begin(isDemo) {
-  const b = $(isDemo ? 'demo' : 'start'), old = b.textContent; b.textContent = '소리 준비 중'; b.disabled = true;
+  const b = $(isDemo ? 'demo' : 'start'), old = b.textContent; b.textContent = '소리 준비 중'; b.disabled = true; snd.stopPass();
   try { await snd.open(); } catch { b.textContent = '소리를 받지 못했습니다. 다시 누르세요'; b.disabled = false; return; }
   b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); const o = plan(isDemo); bud = new Buddy(o); night = !!o.night; snd.quiet = night; snd.strict = S.lead !== 'soft' || !!o.past; clearTimeout(cheer); snd.bags = {}; prev = t; gap = 2; beats = beatN = 0; auto = ran = false;
   if (!demo && !watchRuns(t) && fix && t - fix.t < 3000) tr.fix({ ...fix, t });

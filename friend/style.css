@@ -15,7 +15,7 @@ main{padding:0 var(--pad) 28px}#leadTop h2,#leadTop[hidden]+h2{margin-top:22px}#
 .track{position:relative;background:var(--track)}header.track{padding:max(20px,calc(env(safe-area-inset-top) + 8px)) var(--pad) 18px}header .dim,header h2{color:var(--ink)}
 /* 고르기: 레인 선 위의 점이 고른 말 위로 달려간다 */
 .seg{--c:3;--n:0;position:relative;display:grid;grid-template-columns:repeat(var(--c),1fr);padding-top:9px}
-.seg:has(:nth-child(2):last-child){--c:2}.seg:has(:nth-child(4)){--c:4}.seg:has(:nth-child(2)[aria-pressed=true]){--n:1}.seg:has(:nth-child(3)[aria-pressed=true]){--n:2}.seg:has(:nth-child(4)[aria-pressed=true]){--n:3}
+.seg:has(:nth-child(2):last-child){--c:2}.seg:has(:nth-child(4)){--c:4}.seg:has(:nth-child(2)[aria-pressed=true]){--n:1}.seg:has(:nth-child(3)[aria-pressed=true]){--n:2}.seg:has(:nth-child(4)[aria-pressed=true]){--n:3}.seg:has(:nth-child(5)){--c:5}.seg:has(:nth-child(5)[aria-pressed=true]){--n:4}
 .seg::before{content:"";position:absolute;top:18px;left:calc(var(--pad)*-1);right:calc(var(--pad)*-1);height:2px;background:var(--hair)}
 .seg::after{content:"";position:absolute;top:12px;left:calc(100%/var(--c)*var(--n));width:14px;height:14px;border-radius:50%;background:var(--sun);transition:left .34s cubic-bezier(.3,.9,.3,1)}
 .seg button{text-align:left;padding:24px 6px 8px 0;min-height:58px;font-size:18px;color:var(--dim);transition:color .2s;white-space:nowrap}.seg button[aria-pressed=true]{color:var(--ink)}

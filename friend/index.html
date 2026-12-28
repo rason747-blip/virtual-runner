@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head><body>
 <section id="setup">
 <header class="track">
@@ -59,8 +59,10 @@
 <details class="more" id="look"><summary>목소리와 이어폰</summary>
 <h2>친구 목소리</h2><div class="seg" data-k="voice" role="group" aria-label="친구 목소리"><button data-v="f">여성</button><button data-v="m">남성</button></div>
 <h2>이어폰</h2><div class="seg" data-k="ear" role="group" aria-label="이어폰"><button data-v="both">양쪽</button><button data-v="one">한쪽만</button></div>
+<div id="fitBox"><h2>내 귀에 맞추기</h2><div class="seg" data-k="fit" role="group" aria-label="내 귀에 맞추기"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
+<p class="dim" id="fitT">이어폰을 양쪽 다 끼고 번호를 하나씩 누르세요. 친구가 뒤에서 와서 오른쪽을 지나 앞으로 갑니다. 그 움직임이 가장 또렷한 번호가 내 귀에 맞는 번호입니다.</p></div>
 </details>
-<p class="dim foot">화면이 꺼지면 측정과 소리가 멈춥니다. 주머니에 넣을 때는 터치 잠금을 쓰세요. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(MentalSanityOff, Kuroseishin, UncleSigmund)입니다.</p>
+<p class="dim foot">화면이 꺼지면 측정과 소리가 멈춥니다. 주머니에 넣을 때는 터치 잠금을 쓰세요. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(MentalSanityOff, Kuroseishin, UncleSigmund)입니다. 귀 울림 자료는 SADIE(University of York, Google)와 IRCAM Listen입니다.</p>
 </main>
 <div class="bar"><p id="startT" role="status"></p><button id="demo">미리 듣기</button><button class="go" id="start">위치 켜기</button></div>
 </section>
@@ -79,4 +81,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=17"></script><script src="game.js?v=17"></script><script src="buddy.js?v=17"></script><script src="sound.js?v=17"></script><script src="app.js?v=17"></script><script src="dial.js?v=17"></script></body></html>
+<script src="tracker.js?v=18"></script><script src="game.js?v=18"></script><script src="buddy.js?v=18"></script><script src="sound.js?v=18"></script><script src="app.js?v=18"></script><script src="dial.js?v=18"></script></body></html>
