@@ -162,7 +162,7 @@ static void block(void) {
   float b0 = breath, c0 = cloth, t0 = talk, bus0 = bus * duck, le0 = lean, hl0 = headLean;
   GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f : 1, talking ? .12f : .3f); GO(lean, .6f / (1 + a / 5), .1f); GO(headLean, .5f / (1 + a / 6), .1f);
   GO(toneDb, 2 * front - 9 * back, .1f); GO(dullDb, 2 * front - 8 * back, .1f); GO(lowHz, fmaxf(1100, 12000 / (1 + near / 5)), .1f);
-  GO(breath, clampf((2.5f - gap) / 1.2f, 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / 3.5f), .1f); GO(cloth, expf(-gap * gap / 2.5f), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28), .1f);
+  GO(breath, clampf((2.5f - gap) / 1.2f, 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / 3.5f), .1f); GO(cloth, expf(-gap * gap / 2.5f), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28) / (1 + fmaxf(0, fminf(a, 120) - 20) / 45), .1f);
   if (!on) next = .1 * FA_RATE;
   while (on && next < B) { // 다음 발걸음
     int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = gEffort, want = gHeard, l = (firm ? step % 4 ? 1.05f : 1.6f : .85f + rnd() * .3f) / powf(1 + want / 5, 1.15f), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2;
@@ -185,14 +185,14 @@ static void block(void) {
   for (int s = 0; s < 12; s++) { Word *w = &words[s]; if (atomic_load_explicit(&w->state, memory_order_acquire) != 1) continue;
     for (int i = 0; i < B; i++) { if (w->wait > 0) { w->wait--; continue; } if (w->pos >= w->n) { atomic_store_explicit(&w->state, 3, memory_order_release); break; } said[i] += w->buf[w->pos++] * (t0 + (talk - t0) * i / B); } }
   // 멀리서 외치는 목소리: 낮은 소리는 흩어지고, 힘준 소리가 남고, 메아리가 늦게 따라온다
-  float r0 = far; GO(far, clampf((a - 8) / 40, 0, 1), .1f); highpass(&thin, 80 + 340 * far); peak(&edge, 2200, .8f, 6 * far); lowpass(&air, 14000 - 9000 * far); filter(&thin, said); filter(&edge, said); filter(&air, said); for (int i = 0; i < B; i++) voice[i] += said[i];
+  float r0 = far; GO(far, clampf((a - 8) / 40, 0, 1), .1f); highpass(&thin, 80 + 340 * far); peak(&edge, 2200, .8f, 4 * far); lowpass(&air, 14000 - 9000 * far); filter(&thin, said); filter(&edge, said); filter(&air, said); for (int i = 0; i < B; i++) voice[i] += said[i];
   float f0 = wetF, h0 = wetH; GO(wetF, on ? .09f * sqrtf(1 + near / 5) : 0, .1f); GO(wetH, .06f, .1f);
   for (int k = 0; k < 2; k++) { lowpass(&low[k], lowHz); shelf(&dull[k], 3000, dullDb); filter(&low[k], steps[k]); filter(&dull[k], steps[k]); } shelf(&tone, 3500, toneDb); filter(&tone, voice);
   if (one || !H) { for (int i = 0; i < B; i++) l1[i] = r1[i] = steps[0][i] + steps[1][i]; memcpy(l2, voice, sizeof l2); memcpy(r2, voice, sizeof r2); }
   else {
     pan(H, &foot[0], 0, steps[0], l1, r1); pan(H, &foot[1], 1, steps[1], l3, r3); for (int i = 0; i < B; i++) { l1[i] += l3[i]; r1[i] += r3[i]; } pan(H, &head, 2, voice, l2, r2);
     float s[B]; for (int i = 0; i < B; i++) { float f = (float)i / B; s[i] = (steps[0][i] + steps[1][i]) * (f0 + (wetF - f0) * f) + voice[i] * (h0 + (wetH - h0) * f); }
-    for (int i = 0; i < B; i++) { float r = r0 + (far - r0) * i / B; late[lateAt] = said[i]; s[i] += r * (.3f * said[i] + .45f * late[(lateAt - 7497) & 16383] + .25f * late[(lateAt - 13671) & 16383]); lateAt = (lateAt + 1) & 16383; } highpass(&hp, 300); lowpass(&lp, 4000); filter(&hp, s); filter(&lp, s); memcpy(send + sendAt, s, sizeof s);
+    for (int i = 0; i < B; i++) { float r = r0 + (far - r0) * i / B; late[lateAt] = said[i]; s[i] += r * (.12f * said[i] + .11f * late[(lateAt - 7497) & 16383] + .04f * late[(lateAt - 13671) & 16383]); lateAt = (lateAt + 1) & 16383; } highpass(&hp, 300); lowpass(&lp, 4000); filter(&hp, s); filter(&lp, s); memcpy(send + sendAt, s, sizeof s);
     for (int e = 0; e < 2; e++) { float *o = e ? wr : wl; for (int k = 0; k < H->n; k++) { int q = (sendAt - H->at[e * H->n + k]) & (WET - 1); float g = H->amp[e * H->n + k]; for (int i = 0; i < B; i++) o[i] += g * send[(q + i) & (WET - 1)]; } }
     sendAt = (sendAt + B) & (WET - 1);
   }

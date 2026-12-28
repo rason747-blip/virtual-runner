@@ -72,8 +72,8 @@ class FriendSound {
     this.lean.set(this.side * .6 / (1 + a / 5), t); this.headLean.set(this.side * .5 / (1 + a / 6), t); set(this.tone.gain, 2 * front - 9 * back); for (const f of this.feet) { set(f.dull.gain, 2 * front - 8 * back); set(f.low.frequency, Math.max(1100, 12000 / (1 + h / 5))); }
     set(this.wetFeet.gain, this.on ? .09 * Math.sqrt(1 + h / 5) : 0); set(this.wetHead.gain, .06);
     set(this.breath.gain, Math.max(0, Math.min(1, (2.5 - this.gap) / 1.2)) * .92 / (1 + Math.max(0, a - .5) / 3.5)); set(this.cloth.gain, Math.exp(-this.gap * this.gap / 2.5)); // 옷 스치는 소리는 바로 옆에서만 은은하게
-    const r = Math.max(0, Math.min(1, (a - 8) / 40)); set(this.thin.frequency, 80 + 340 * r); set(this.edge.gain, 6 * r); set(this.air.frequency, 14000 - 9000 * r); set(this.wetTalk.gain, .3 * r); set(this.echo[0].g.gain, .45 * r); set(this.echo[1].g.gain, .25 * r);
-    set(this.talk.gain, (this.quiet ? .8 : 1.15) / (1 + Math.min(a, 40) / 28));
+    const r = Math.max(0, Math.min(1, (a - 8) / 40)); set(this.thin.frequency, 80 + 340 * r); set(this.edge.gain, 4 * r); set(this.air.frequency, 14000 - 9000 * r); set(this.wetTalk.gain, .12 * r); set(this.echo[0].g.gain, .11 * r); set(this.echo[1].g.gain, .04 * r);
+    set(this.talk.gain, (this.quiet ? .8 : 1.15) / (1 + Math.min(a, 40) / 28) / (1 + Math.max(0, Math.min(a, 120) - 20) / 45)); // 멀수록 계속 작아진다. 120m 부터는 알아들을 만큼 남긴다
   }
   clip(buf, [at, len], t, gain, rate, dest) { const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(dest); s.start(t, at, len); return s; }
   one(a) { return a[Math.floor(Math.random() * a.length)]; }
