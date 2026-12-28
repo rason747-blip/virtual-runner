@@ -6,6 +6,7 @@
     len: { from: .5, step: .25, n: 169, big: 4, off: 2, name: v => v, read: () => parseFloat($('len').value), put: v => { const e = $('len'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } },
     mins: { from: 10, step: 5, n: 59, big: 4, name: v => v, read: () => +$('mins').textContent, less: '[data-n="-5"]', more: '[data-n="5"]' },
     reps: { from: 2, step: 1, n: 29, big: 4, off: 2, name: v => v, read: () => +$('reps').textContent, less: '[data-r="-1"]', more: '[data-r="1"]' },
+    cad: { from: 150, step: 1, n: 61, big: 10, name: v => v, read: () => +$('cad').textContent, less: '[data-c="-1"]', more: '[data-c="1"]' },
     max: { from: 140, step: 5, n: 17, big: 4, name: v => v, read: () => +$('max').textContent, less: '[data-b="-5"]', more: '[data-b="5"]' }
   };
   // 눈금을 지날 때마다 톡. 앱에서는 아이폰 진동, 안드로이드 웹에서는 진동, 아이폰 웹은 진동을 막아 두어 점만 튄다

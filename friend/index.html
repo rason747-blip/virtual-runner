@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head><body>
 <section id="setup">
 <header class="track">
@@ -55,7 +55,7 @@
 <div class="line"><div><h2>휴대폰 위치</h2><p id="gpsT">거리와 페이스를 잽니다.</p></div><button id="gps">켜기</button></div>
 <div class="line"><div><h2>시계나 심박계</h2><p id="bleT">없어도 달릴 수 있습니다.</p></div><button id="ble">연결</button></div>
 <button id="any" hidden>모든 블루투스 기기에서 찾기</button>
-<div class="line"><div><h2>휴대폰 케이던스</h2><p id="motT">친구가 내 발걸음 빠르기에 맞춰 뜁니다.</p></div><button id="mot">켜기</button></div>
+<div class="line"><div><h2>휴대폰 케이던스</h2><p id="motT">내 케이던스를 화면에 보여 줍니다.</p></div><button id="mot">켜기</button></div>
 <details><summary>가민 시계 앱으로 페이스까지 받기</summary><p class="dim">시계에 앱을 넣고 연결 코드를 저장하면 페이스, 거리, 심박수, 케이던스, 고도, 상승 고도, 파워, 칼로리를 받습니다. 위치는 보내지 않습니다.</p>
 <label for="code">연결 코드</label><input id="code" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"><div class="row"><button id="codeB">저장</button><button id="codeOff" hidden>연결 지우기</button></div><p class="dim" id="codeT" role="status"></p></details>
 <details><summary>내 시계는 어떻게 연결하나요?</summary><dl>
@@ -67,7 +67,9 @@
 <dt>심박 벨트, 발 센서</dt><dd>블루투스 제품이면 착용한 뒤 바로 연결합니다.</dd>
 <dt>그 밖의 시계</dt><dd>설정에 심박수 방송이나 공유 메뉴가 있으면 켜고 연결해 보세요.</dd></dl></details>
 </details>
-<details class="more" id="look"><summary>목소리와 이어폰</summary>
+<details class="more" id="look"><summary>친구 발걸음, 목소리, 이어폰</summary>
+<h2>친구 케이던스</h2><div class="step"><label><output id="cad" class="num"></output><input class="num" data-set="cad" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="친구 케이던스 직접 입력, 1분 걸음 수" hidden><b>걸음/분</b></label><div class="dial" data-of="cad"></div><div class="ends"><button data-c="-1" aria-label="한 걸음 줄이기">느리게</button><button data-c="1" aria-label="한 걸음 늘리기">빠르게</button></div></div>
+<p class="dim">친구 발소리의 빠르기입니다. 달리는 속도는 바뀌지 않습니다. 내 케이던스와 같게 하면 발을 맞추기 쉽습니다.</p>
 <h2>친구 목소리</h2><div class="seg" data-k="voice" role="group" aria-label="친구 목소리"><button data-v="f">여성</button><button data-v="m">남성</button></div>
 <h2>이어폰</h2><div class="seg" data-k="ear" role="group" aria-label="이어폰"><button data-v="both">양쪽</button><button data-v="one">한쪽만</button></div>
 <div id="fitBox"><h2>내 귀에 맞추기</h2><div class="seg" data-k="fit" role="group" aria-label="내 귀에 맞추기"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div>
@@ -92,4 +94,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=23"></script><script src="game.js?v=23"></script><script src="buddy.js?v=23"></script><script src="sound.js?v=23"></script><script src="app.js?v=23"></script><script src="dial.js?v=23"></script></body></html>
+<script src="tracker.js?v=24"></script><script src="game.js?v=24"></script><script src="buddy.js?v=24"></script><script src="sound.js?v=24"></script><script src="app.js?v=24"></script><script src="dial.js?v=24"></script></body></html>

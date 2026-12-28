@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, hr: 'on', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, step: '10', reps: 6, rep: '400', rest: '200', warm: 'on' };
+const S = { goal: 330, len: 5, hr: 'on', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, step: '10', reps: 6, rep: '400', rest: '200', warm: 'on', cad: 180 };
 try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; Object.assign(S, o); } catch {}
 S.main = 1; // 기본이 '봐주지 않기'로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
@@ -32,7 +32,7 @@ const beatNow = t => watch.beat !== null && t - watch.beatAt < holdOf(watch.beat
 
 const wide = () => { $('len').style.width = Math.max(.6, $('len').value.replace('.', '').length * .45 + ($('len').value.includes('.') ? .24 : 0) + .1) + 'em'; }; // 숫자 길이만큼만 넓혀 가운데에 둔다
 function ui() {
-  $('goal').textContent = pace(S.goal); $('goal').classList.toggle('long', S.goal >= 600); if (document.activeElement !== $('len')) $('len').value = S.len; wide(); $('mins').textContent = S.mins; $('reps').textContent = S.reps; $('max').textContent = S.top;
+  $('goal').textContent = pace(S.goal); $('goal').classList.toggle('long', S.goal >= 600); if (document.activeElement !== $('len')) $('len').value = S.len; wide(); $('mins').textContent = S.mins; $('reps').textContent = S.reps; $('cad').textContent = S.cad; $('max').textContent = S.top;
   document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', S[b.parentNode.dataset.k] === b.dataset.v));
   const me = lastRun(), rv = rival(), T = S.train, w = T === 'pace' ? S.with : 'pace'; if (w === 'me' && !me || w === 'rv' && !rv) { S.with = 'pace'; return ui(); }
   document.querySelector('[data-v=me]').disabled = !me; document.querySelector('[data-v=rv]').disabled = !rv; $('paceBox').hidden = $('leadTop').hidden = w !== 'pace'; $('leadBox').hidden = w !== 'pace' || T === 'int'; $('withBox').hidden = $('byBox').hidden = T !== 'pace'; $('repBox').hidden = T !== 'int'; $('byH').hidden = $('byT').hidden = T === 'int'; $('stepBox').hidden = T !== 'build';
@@ -58,15 +58,15 @@ function ui() {
 const fitText = $('fitT').textContent;
 $('setup').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, k = b.parentNode.dataset.k;
-  if (d.g) S.goal = Math.max(180, Math.min(600, S.goal + +d.g)); if (d.m) S.len = Math.max(.5, Math.min(100, Math.round((S.len + +d.m) * 100) / 100)); if (d.n) S.mins = Math.max(10, Math.min(300, S.mins + +d.n)); if (d.r) S.reps = Math.max(2, Math.min(30, S.reps + +d.r)); if (d.b) S.top = Math.max(140, Math.min(220, S.top + +d.b));
-  if (k === 'train') train(d.v); else if (k) S[k] = d.v; if (d.g || d.m || d.n || d.r || d.b || k) ui();
+  if (d.g) S.goal = Math.max(180, Math.min(600, S.goal + +d.g)); if (d.m) S.len = Math.max(.5, Math.min(100, Math.round((S.len + +d.m) * 100) / 100)); if (d.n) S.mins = Math.max(10, Math.min(300, S.mins + +d.n)); if (d.r) S.reps = Math.max(2, Math.min(30, S.reps + +d.r)); if (d.c) S.cad = Math.max(150, Math.min(210, S.cad + +d.c)); if (d.b) S.top = Math.max(140, Math.min(220, S.top + +d.b));
+  if (k === 'train') train(d.v); else if (k) S[k] = d.v; if (d.g || d.m || d.n || d.r || d.c || d.b || k) ui();
   if (k === 'fit') { $('fitT').textContent = fitText; snd.pass().catch(() => { $('fitT').textContent = '소리를 받지 못했습니다. 다시 누르세요.'; }); } else snd.stopPass();
 });
 // 숫자를 두 번 눌러 직접 넣은 값. 페이스는 530, 5'30, 5:30 모두 5분 30초로 읽는다
 $('setup').addEventListener('change', e => {
   const k = e.target.dataset.set; if (!k) return; const m = e.target.value.match(/\d+/g) || []; let v = +m[0];
   if (k === 'goal') { let s = +(m[1] || 0); if (!m[1] && v >= 100) { s = v % 100; v = Math.floor(v / 100); } v = s < 60 ? v * 60 + s : NaN; }
-  const [lo, hi] = { goal: [180, 600], mins: [10, 300], reps: [2, 30], max: [140, 220] }[k]; if (v > 0) S[k === 'max' ? 'top' : k] = Math.max(lo, Math.min(hi, v)); ui();
+  const [lo, hi] = { goal: [180, 600], mins: [10, 300], reps: [2, 30], cad: [150, 210], max: [140, 220] }[k]; if (v > 0) S[k === 'max' ? 'top' : k] = Math.max(lo, Math.min(hi, v)); ui();
 });
 // 거리 직접 입력. 쉼표로 쓴 소수점도 받는다
 const typed = () => { const v = parseFloat($('len').value.replace(',', '.')); if (Number.isFinite(v) && v > 0) S.len = Math.max(.5, Math.min(100, Math.round(v * 100) / 100)); wide(); };
@@ -149,7 +149,7 @@ const awake = async () => { try { lock = await navigator.wakeLock?.request('scre
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tr) { awake(); snd.ac?.resume(); } });
 // 달리기 전 상황(지난 기록, 약속, 시간)을 보고 친구를 정한다
 function plan(isDemo) {
-  const o = { goal: S.goal, soft: S.lead === 'soft', top: S.hr === 'on' ? S.top : null, ...aim() }; if (isDemo) return { ...o, metres: 0, time: 0, least: 0, build: 0, reps: null, duel: { on: S.duel === 'on', final: false, from: 50 } };
+  const o = { goal: S.goal, soft: S.lead === 'soft', top: S.hr === 'on' ? S.top : null, cadence: S.cad, ...aim() }; if (isDemo) return { ...o, metres: 0, time: 0, least: 0, build: 0, reps: null, duel: { on: S.duel === 'on', final: false, from: 50 } };
   const old = runs(), l = old.at(-1), since = l ? (Date.now() - l.at) / 36e5 : 0, h = new Date().getHours(), night = h >= 21 || h < 5, back = !!l && since > 240, mean = old.length ? old.reduce((a, r) => a + r.d, 0) / old.length : 0;
   const hard = !!l && since < 36 && (S.hr === 'on' && l.h > (l.top || l.max / HEART.rest) * .87 || old.length > 2 && l.d > mean * 1.4), y = tally(), on = S.duel === 'on' && !night && !back && !hard, vow = get('vow', null), kept = vow && vow.goal === S.goal && by() === 'dist' && S.train !== 'int' && vow.len === S.len && since > 6, past = S.train !== 'pace' ? null : S.with === 'me' ? lastRun() : S.with === 'rv' ? rival() : null, intro = [];
   if (past) intro.push({ say: S.with === 'me' ? 'ghost' : 'rival' }); else if (back) intro.push({ say: 'comeback' }); else if (kept) intro.push({ say: 'promise' }); if (hard && !past && !back) intro.push({ say: 'easyday' });
@@ -186,7 +186,7 @@ $('scenes').onclick = e => { const k = e.target.closest('button')?.dataset.s; if
 function playScene(k) {
   pick(k); const c = SCENES[k], t = Date.now(), heard = new Behind();
   scene = { ...c, s: 0, i: 0, len: c.len || c.at.at(-1)[0] + 3, heard, off: false }; if (tr.since === null) { tr.start(t); $('pause').textContent = '일시정지'; }
-  feel = new Feel(); snd.hush(); snd.strict = S.lead !== 'soft'; snd.effort = 0; snd.firm = false; snd.cad = 180; gap = snd.gap = c.at[0][1]; snd.heard = null; $('say').textContent = ''; $('run').classList.toggle('race', false); snd.run(true); tick();
+  feel = new Feel(); snd.hush(); snd.strict = S.lead !== 'soft'; snd.effort = 0; snd.firm = false; snd.cad = S.cad; gap = snd.gap = c.at[0][1]; snd.heard = null; $('say').textContent = ''; $('run').classList.toggle('race', false); snd.run(true); tick();
 }
 // 거리를 소리의 느낌으로 바꿔 넘긴다. old: 비교해 들을 때의 예전 소리
 function sense(dt, o) { feel.step(dt, gap, o); const x = snd.old; snd.gap = x ? gap : feel.at; snd.warm = x ? 0 : feel.warm; snd.calm = x ? 0 : feel.calm; snd.brush = x ? 0 : feel.pass; }
