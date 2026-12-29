@@ -40,7 +40,8 @@ final class Brain: NSObject, CLLocationManagerDelegate {
             motion.accelerometerUpdateInterval = 0.02
             motion.startAccelerometerUpdates(to: .main) { [weak self] d, _ in if let a = d?.acceleration { self?.call("motion", [a.x * 9.81, a.y * 9.81, a.z * 9.81]) } }
         }
-        call("beat", []); beats += 1; if test { selfTest() }
+        call("beat", []); beats += 1; if !shown, wantGps, beats % 200 == 0, !alive { gps.stopUpdatingLocation() } // 화면이 꺼진 채 끝났으면 배터리를 쓰지 않는다. 다시 열면 켠다
+        if test { selfTest() }
     }
     private func bridge() {
         let n = JSValue(newObjectIn: js)!, save = UserDefaults.standard, key = "friend.box"

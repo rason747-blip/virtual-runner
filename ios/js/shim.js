@@ -54,7 +54,7 @@ var window = globalThis, APP = {}; // APP: 앱이 부르는 함수들
     share: o => new Promise((ok, no) => { share = { ok, no }; N.share(o.text, o.url); })
   };
   let lastTalk = false;
-  const alive = () => !!byId.run && !byId.run.hidden;
+  const alive = () => !!byId.run && !byId.run.hidden || !!APP.snd?.waiting; // 시계의 START 를 기다리는 동안에도 깨어 있는다
   const sound = () => { const s = APP.snd, k = !keyOn.pause ? 0 : navigator.mediaSession.playbackState === 'paused' ? 2 : 1; if (k !== knob) N.remote(knob = k); if (!s) return; N.sound(s.gap, s.cad || 0, s.effort, s.on, s.quiet, s.firm, s.ear === 'one', (s.voice === 'm') !== !!s.other, alive() || !!s.passing, s.heard ?? Math.abs(s.gap), s.warm, s.calm, s.brush, s.hunt, s.win, s.level ?? 1, s.other ? s.far : s.gap, !!s.other); };
   const run = f => (...a) => { try { f(...a); } catch (e) { N.log('오류 ' + e + ' ' + (e.stack || '')); } sound(); Promise.resolve().then(() => Promise.resolve()).then(flush); };
   Object.assign(APP, {

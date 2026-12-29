@@ -139,21 +139,38 @@ let es = null; const okCode = c => /^https:\/\/[a-z0-9.-]+\.(firebasedatabase\.a
 function cloud(code) {
   es?.close(); es = null; const old = links.findIndex(l => l.cloud); if (old >= 0) links.splice(old, 1);
   $('codeOff').hidden = !code; if (!code) { if (watch.runBy?.cloud) watch.state = null; linkUi(); return; }
-  const l = { cloud: true, name: '시계 앱', state: '시계에서 앱을 열어 주세요', run: true }; let seen; links.push(l); linkUi();
+  watch.state = null; const l = { cloud: true, name: '시계 앱', state: '시계에서 앱을 열어 주세요', run: true }; let seen; links.push(l); linkUi();
   const say = x => { if (l.state !== x) { l.state = x; linkUi(); } };
   es = new EventSource(code + '.json');
   es.addEventListener('put', e => {
     const m = JSON.parse(e.data), v = m.path === '/' ? m.data : null, first = seen === undefined; if (first) seen = v?.n ?? null;
     if (!v || first || v.n === seen) return; seen = v.n; const t = Date.now(); // 처음 받는 값은 지난번 것일 수 있어 쓰지 않는다
     if (v.h > 0 && owns('beatBy', l, watch.beatAt, t)) { watch.beat = v.h; watch.beatAt = t; }
-    if (owns('runBy', l, watch.runAt, t)) { Object.assign(watch, { speed: v.v || 0, total: v.d ?? null, cadence: v.c > 0 && v.c < 120 && v.v > 1.8 ? v.c * 2 : v.c || 0, // 한 발만 센 값이면 두 배
-      state: v.s, more: v, runAt: t }); if (tr && !demo) { follow(t); if (tr && S.mode === 'virtual' && v.s === 1) tr.watch(watch.speed, watch.total, t); } }
+    if (owns('runBy', l, watch.runAt, t)) { const was = watch.state; Object.assign(watch, { speed: v.v || 0, total: v.d ?? null, cadence: v.c > 0 && v.c < 120 && v.v > 1.8 ? v.c * 2 : v.c || 0, // 한 발만 센 값이면 두 배
+      state: v.s, more: v, runAt: t }); if (tr && !demo) { follow(t); if (tr && S.mode === 'virtual' && v.s === 1) tr.watch(watch.speed, watch.total, t); }
+      if (v.s !== 1) wish = false; else if (was !== 1 && was !== 2 && !((v.d ?? 0) > 100)) launch(); ready(); } // 멈췄다가 이어 달리는 것은 새 출발이 아니다
     say(v.s === 1 ? '연결됨, 시계와 함께 달리는 중' : '연결됨, 시계에서 시작을 누르면 출발');
   });
   es.addEventListener('cancel', () => { es.close(); say('연결 코드가 맞지 않습니다'); }); es.onerror = () => { if (es?.readyState === 2) say('연결 코드가 맞지 않습니다'); };
 }
 $('codeB').onclick = () => { const c = $('code').value.trim().replace(/\.json$/, ''); if (!okCode(c)) { $('codeT').textContent = '연결 코드를 다시 확인해 주세요.'; return; } $('codeT').textContent = '저장했습니다. 페이스는 휴대폰이 재고, 시작과 멈춤은 시계를 따릅니다.'; $('code').value = ''; try { localStorage.setItem('watchCode', c); } catch {} cloud(c); };
 $('codeOff').onclick = () => { try { localStorage.removeItem('watchCode'); } catch {} S.mode = 'run'; $('codeT').textContent = '연결을 지웠습니다.'; cloud(null); };
+// 시계의 START 만으로 출발한다. 시계 앱이 시작을 기다리는 동안 소리와 위치를 미리 켜 둔다
+let wish = false, opening = false, warned = false; const app = navigator.userAgent === 'friend-app', HINT = ['시계의 START를 누르면 바로 출발합니다.', '화면을 한 번 누른 뒤 시계의 START를 누르면 바로 출발합니다.', '시계가 출발했습니다. 화면을 한 번 누르면 함께 달립니다.'];
+const heard = () => app || snd.ac?.state === 'running'; // 브라우저는 화면을 한 번 눌러야 소리를 낼 수 있다
+function ready() {
+  const on = (!tr || demo) && !opening && !!watch.runBy?.cloud && watch.state === 0 && Date.now() - watch.runAt < 60000;
+  if (on && !snd.waiting) { if (S.mode === 'run' && gpsId === null && !warned) $('gps').onclick(); if (app && !demo) snd.open().catch(() => {}); if (!tr) awake(); }
+  else if (!on && snd.waiting && !tr && !opening) lock?.release?.().catch(() => {});
+  snd.waiting = on; const n = wish ? 2 : on ? heard() ? 0 : 1 : -1, old = $('startT').textContent; if (n >= 0 ? !old || HINT.includes(old) : HINT.includes(old)) $('startT').textContent = HINT[n] || '';
+}
+function launch() {
+  if (tr && !demo || opening) return; if (S.mode === 'run' && gpsId === null) { if (warned) return; $('gps').onclick(); }
+  if (heard()) { wish = false; begin(false); } else { wish = true; if (!tr) show('setup'); }
+}
+document.addEventListener('click', e => {
+  if (wish) { wish = false; e.stopPropagation(); e.preventDefault(); begin(false); } else if (es && !app && !tr) { snd.open().catch(() => {}).then(ready); }
+}, true);
 // 시계의 시작, 일시정지, 저장을 따라간다. 페이스를 무엇으로 재든 똑같이 따른다. 웹, 아이폰, 안드로이드가 이 코드를 같이 쓴다
 let auto = false, ran = false, night = false, cheer = 0, spoke = false;
 function follow(t) {
@@ -169,9 +186,9 @@ $('gps').onclick = () => {
   if (gpsId !== null) return; if (!navigator.geolocation) { gpsSay('이 브라우저는 위치를 지원하지 않습니다.', true); return; }
   gpsSay('위치를 찾는 중입니다.');
   gpsId = navigator.geolocation.watchPosition(p => {
-    const c = p.coords; fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed ?? null, alt: c.altitude ?? null, t: p.timestamp };
+    const c = p.coords; fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed ?? null, alt: c.altitude ?? null, t: p.timestamp }; warned = false;
     if (tr && !demo && !watchRuns(Date.now())) tr.fix(fix); $('gps').textContent = '켜짐'; $('gpsT').textContent = `오차 약 ${Math.round(c.accuracy)} m`; if (!tr) ui();
-  }, e => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsId); gpsId = null; gpsSay('위치 사용이 거부됐습니다. 휴대폰 설정에서 이 브라우저의 위치를 허용해 주세요.', true); ui(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  }, e => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsId); gpsId = null; warned = true; gpsSay('위치 사용이 거부됐습니다. 휴대폰 설정에서 이 브라우저의 위치를 허용해 주세요.', true); ui(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 };
 $('mot').onclick = async () => {
   if (cad) return; try {
@@ -247,6 +264,9 @@ function hand(on) {
   if (on) { if (window.MediaMetadata) keys.metadata = new MediaMetadata({ title: '같이 뛰는 친구' }); hum(); } else { still.pause(); keys.playbackState = 'none'; }
 }
 async function begin(isDemo) {
+  if (opening) return; opening = true; try { await start(isDemo); } finally { opening = false; ready(); }
+}
+async function start(isDemo) {
   const b = $(isDemo ? 'demo' : 'start'), old = b.textContent; b.textContent = '소리 준비 중'; b.disabled = true; snd.stopPass(); tr = null; hand(!isDemo && S.mode === 'run');
   try { await snd.open(); } catch { hand(false); b.textContent = '소리를 받지 못했습니다. 다시 누르세요'; b.disabled = false; return; }
   b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); const o = plan(isDemo); bud = new Buddy(o); night = !!o.night; snd.quiet = night; snd.strict = S.lead !== 'soft' || !!o.past; clearTimeout(cheer); snd.bags = {}; prev = t; gap = 2; feel = new Feel(); snd.warm = snd.calm = snd.brush = snd.hunt = snd.win = 0; oldSound(false); $('run').classList.toggle('demo', isDemo); $('oldBox').hidden = !isDemo || navigator.userAgent === 'friend-app'; beats = beatN = 0; auto = ran = false;
@@ -327,5 +347,5 @@ let hold = 0; $('lockB').onclick = () => $('lock').hidden = false;
 $('lock').onpointerdown = () => { clearTimeout(hold); hold = setTimeout(() => $('lock').hidden = true, 2000); }; for (const e of ['pointerup', 'pointercancel', 'pointerleave']) $('lock').addEventListener(e, () => clearTimeout(hold));
 $('lock').oncontextmenu = e => e.preventDefault();
 try { const h = decodeURIComponent(location.hash.slice(3)); if (location.hash.startsWith('#w=') && okCode(h)) { localStorage.setItem('watchCode', h); history.replaceState(null, '', location.pathname); } const c = localStorage.getItem('watchCode'); if (c && okCode(c)) cloud(c); } catch {}
-receive(); setInterval(() => { if (!tr && !$('setup').hidden && S.mode === 'virtual') ui(); }, 2000); ui();
+receive(); setInterval(() => { if (!tr && !$('setup').hidden && S.mode === 'virtual') ui(); ready(); }, 2000); ui();
 }
