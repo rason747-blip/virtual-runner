@@ -22,11 +22,11 @@ typedef struct { int points, feet, head, n; float step; int *at; float *amp, *ir
 static _Atomic(Table *) table;
 static mp3dec_ex_t dec[FA_SLOTS]; static int ready[FA_SLOTS];
 static float *sfx; static int sfxN;
-static struct { int at, n; } spot[FA_CLOTH + 1][32]; static _Atomic int count[FA_CLOTH + 1];
+static struct { int at, n; } spot[FA_KINDS * 2][32]; static _Atomic int count[FA_KINDS * 2];
 static _Atomic float gGap = 3, gHeard = 3, gCad = 180, gEffort = 0, gWarm, gCalm, gPass, gHunt, gWin; static _Atomic float gLevel = 1, gFar; static _Atomic int gOther; static _Atomic int gOn, gQuiet, gFirm, gOne, gMale;
 static Shot shots[24]; static Thump thumps[6]; static Word words[12];
 static Biquad wind; static float gust, windHz = 400; static Biquad low[2], deep[2], dull[2], tone, hp, lp, thin, edge, air; static float far, late[16384]; static int lateAt; static Pan foot[2], head, headV; static Biquad toneV; static float vgap = 3, toneDbV, leanV, hey; static float send[WET]; static int sendAt; static float wetF, wetH;
-static float gap = 3, near = 3, bus, duck = 1, breath, cloth, talk = 1.15f, lean, headLean, dullDb, toneDb, deepDb, sway, lowHz = 12000;
+static float gap = 3, near = 3, bus, duck = 1, breath, talk = 1.15f, lean, headLean, dullDb, toneDb, deepDb, sway, lowHz = 12000;
 static double next = .1 * FA_RATE; static int step, lastSteps[8] = { -1, -1, -1, -1, -1, -1, -1, -1 }, stepAt, puff, out = 1, hard; static uint32_t seed = 2463534242u;
 static float bob = 1; static int bobAge = 1 << 20, spoke; static float outL[B], outR[B]; static int left = 0;
 
@@ -188,7 +188,7 @@ static void compress(float *l, float *r) {
 
 static void play(int kind, int at, float gain, float rate, int to) {
   int n = atomic_load(&count[kind]), i, again, from = 0; if (!n) return;
-  if (kind != FA_STEP && kind != FA_CLOTH && n > 1) { n /= 2; if (hard) from = n; } // 숨은 앞의 절반이 편한 숨, 뒤의 절반이 조금 찬 숨
+  if (kind != FA_STEP && n > 1) { n /= 2; if (hard) from = n; } // 숨은 앞의 절반이 편한 숨, 뒤의 절반이 조금 찬 숨
   do { i = from + (int)(rnd() * n); again = 0; if (kind == FA_STEP && n > 8) for (int k = 0; k < 8; k++) again |= lastSteps[k] == i; } while (again); if (kind == FA_STEP) lastSteps[stepAt++ & 7] = i;
   for (int s = 0; s < 24; s++) if (!shots[s].buf) { shots[s] = (Shot){ sfx + spot[kind][i].at, spot[kind][i].n, 0, rate, gain, at, to, kind == FA_IN || kind == FA_IN + 3, 0 }; return; }
 }
@@ -199,10 +199,10 @@ static void block(void) {
   for (int i = 0; i < 12; i++) { int s = atomic_load_explicit(&words[i].state, memory_order_acquire); if (s == 2) atomic_store_explicit(&words[i].state, 3, memory_order_release); else if (s == 1) { talking = 1; if (words[i].hey) hailing = 1; } }
 #define GO(v, to, sec) v += ((to) - v) * (1 - expf(-B / (FA_RATE * (sec))))
   GO(near, gHeard, .1f); float lv = gLevel; if (lv > 0) GO(gap, gGap, .15f); else gap = gGap; if (other) GO(vgap, gFar, .15f); else vgap = gap; float aV = fabsf(vgap); float W = gWarm, U = gHunt, V = gWin, Q = gCalm * (1 - U), P = gPass; a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
-  float b0 = breath, c0 = cloth, t0 = talk, y0 = hey, bus0 = bus * duck, le0 = lean, hl0 = headLean, vl0 = leanV;
+  float b0 = breath, t0 = talk, y0 = hey, bus0 = bus * duck, le0 = lean, hl0 = headLean, vl0 = leanV;
   GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f + .25f * expf(-a / 3) : 1, talking ? .12f : .3f); { float u = clampf(gap / 5, 0, 1), off = 1 - u * u * (3 - 2 * u); GO(lean, off * (.6f + .2f * V) / (1 + a / 5), .1f); GO(headLean, off * (.5f + .25f * V) / (1 + a / 6), .1f); u = clampf(vgap / 5, 0, 1); GO(leanV, (1 - u * u * (3 - 2 * u)) * (.5f + .25f * V) / (1 + aV / 6), .1f); } // 앞으로 갈수록 정면으로 모인다
   GO(toneDb, -7 * back, .1f); GO(toneDbV, -7 * clampf((-vgap - .2f) / 1.5f, 0, 1), .1f); GO(dullDb, -6 * back, .1f); GO(lowHz, fmaxf(1100, 14000 / (1 + near / (12 + 6 * U))) * (1 - .4f * W * (1 - U)), .1f); GO(deepDb, 4 * W + (3 - 2 * W) * V, .1f);
-  GO(breath, lv * clampf((1.8f + 5.7f * U - gap) / (1.2f + 3 * U), 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / (gap < 0 ? 5 : 3.5f)) * (1 - .88f * Q) * (1 + .25f * P + .25f * V), .1f); GO(cloth, lv * expf(-gap * gap / 2.5f) * (1 - .6f * Q) * (1 + 1.2f * P), .1f); GO(hey, 1.15f / (1 + fminf(a, 40) / 28), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(aV, 40) / 28) / (1 + fmaxf(0, fminf(aV, 120) - 20) / 45), .1f);
+  GO(breath, lv * clampf((1.8f + 5.7f * U - gap) / (1.2f + 3 * U), 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / (gap < 0 ? 5 : 3.5f)) * (1 - .88f * Q) * (1 + .25f * P + .25f * V), .1f); GO(hey, 1.15f / (1 + fminf(a, 40) / 28), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(aV, 40) / 28) / (1 + fmaxf(0, fminf(aV, 120) - 20) / 45), .1f);
   if (!on) next = .1 * FA_RATE;
   int landed = -1, mouth = talking && (!other || hailing); // 입은 하나다. 말하기 직전에 내쉬던 숨을 거두고 짧게 들이쉰다
   if (mouth && !spoke) { int busy = 0; for (int s = 0; s < 24; s++) if (shots[s].buf && shots[s].kind == 2) { if (shots[s].in) busy = 1; else shots[s].cut = 1; } if (!busy && on && gGap <= 8) play(FA_IN + (male ? 3 : 0), 0, .34f, 1.5f, 2); }
@@ -213,7 +213,7 @@ static void block(void) {
     if (cad > 0) { // 멈춰 서 있을 때는 숨소리만 낸다
       for (int i = 0; i < 6; i++) if (!thumps[i].gain) { thumps[i] = (Thump){ -t, lf, (lf ? 118 : 106) * low * (1 - .08f * eff - .06f * W), .5f * l * (.85f + .35f * eff + .25f * W + .15f * P), 46 * low * (1 - .08f * eff - .06f * W), .1f + .04f * W }; break; }
       play(FA_STEP, t, 1.5f * l * (.93f + .1f * eff - .1f * W + .15f * P), bend * (other ? .9f : 1) * (lf ? 1.05f : .98f) * (1.02f - .06f * eff) * (.95f + rnd() * .1f), lf);
-      play(FA_CLOTH, t + (int)(.015f * FA_RATE), (lf ? .58f : .4f) * (.8f + rnd() * .4f), .9f + rnd() * .2f, 3); landed = t; // 옷은 발이 닿으며 몸이 눌릴 때 스친다
+      landed = t;
     }
     hard = eff > (hard ? .4f : .55f); int blow = ++puff >= (hard || cad <= 0 ? 2 : 3); if (blow) { puff = 0; out ^= 1; } int c = out; // 편할 때는 세 걸음마다, 힘들 때는 두 걸음마다 숨을 쉰다
     if (blow && !(talking && (!other || hailing))) play((c ? FA_OUT : FA_IN) + (male ? 3 : 0), t, (c ? .5f : .3f) * (1 + .5f * eff) * (.85f + rnd() * .3f), (.96f + rnd() * .1f), 2);
@@ -225,8 +225,8 @@ static void block(void) {
       float r = logf(h->end / h->f0) / .08f, ph = t < .08f ? h->f0 * (expf(r * t) - 1) / r : (h->end - h->f0) / r + h->end * (t - .08f), g = t < .004f ? h->gain * t / .004f : t < h->len ? h->gain * powf(.0001f / h->gain, (t - .004f) / (h->len - .004f)) : .0001f;
       steps[h->foot][i] += g * sinf(2 * PI * ph); } }
   for (int s = 0; s < 24; s++) { Shot *h = &shots[s]; if (!h->buf) continue; float *o = h->kind > 1 ? voice : steps[h->kind];
-    for (int i = 0; i < B; i++) { if (h->wait > 0) { h->wait--; continue; } if (h->cut) h->gain *= .99925f; int k = (int)h->pos; if (k + 1 >= h->n) { h->buf = NULL; break; } float f = (float)(h->pos - k); o[i] += h->gain * (h->buf[k] + (h->buf[k + 1] - h->buf[k]) * f) * (h->kind == 2 ? b0 + (breath - b0) * i / B : h->kind == 3 ? c0 + (cloth - c0) * i / B : 1); h->pos += h->rate; } }
-  float sway1[B]; for (int i = 0; i < B; i++) { if (i == landed) bobAge = 0; int hit = bobAge < .08f * FA_RATE, idle = bobAge > FA_RATE; bob += ((idle ? 1 : hit ? .86f : 1.056f) - bob) * (hit ? 1 / (.015f * FA_RATE) : 1 / (.05f * FA_RATE)); if (!idle) bobAge++; sway1[i] = bob; voice[i] *= bob; } // 발이 닿을 때마다 숨, 옷, 말이 함께 살짝 출렁인다
+    for (int i = 0; i < B; i++) { if (h->wait > 0) { h->wait--; continue; } if (h->cut) h->gain *= .99925f; int k = (int)h->pos; if (k + 1 >= h->n) { h->buf = NULL; break; } float f = (float)(h->pos - k); o[i] += h->gain * (h->buf[k] + (h->buf[k + 1] - h->buf[k]) * f) * (h->kind == 2 ? b0 + (breath - b0) * i / B : 1); h->pos += h->rate; } }
+  float sway1[B]; for (int i = 0; i < B; i++) { if (i == landed) bobAge = 0; int hit = bobAge < .08f * FA_RATE, idle = bobAge > FA_RATE; bob += ((idle ? 1 : hit ? .86f : 1.056f) - bob) * (hit ? 1 / (.015f * FA_RATE) : 1 / (.05f * FA_RATE)); if (!idle) bobAge++; sway1[i] = bob; voice[i] *= bob; } // 발이 닿을 때마다 숨과 말이 함께 살짝 출렁인다
   float g0 = gust; GO(windHz, 350 + 1150 * V, .1f); GO(gust, lv * 1.2f * V * V * (gQuiet ? .7f : 1), .1f); // 제치는 순간의 바람. 친구와 같은 자리에서 앞에서 뒤로 스친다
   if (gust > 1e-5f) { float w[B]; for (int i = 0; i < B; i++) w[i] = rnd() * 2 - 1; bandpass(&wind, windHz, .7f); filter(&wind, w); for (int i = 0; i < B; i++) voice[i] += w[i] * (g0 + (gust - g0) * i / B); }
   for (int s = 0; s < 12; s++) { Word *w = &words[s]; if (atomic_load_explicit(&w->state, memory_order_acquire) != 1) continue;
