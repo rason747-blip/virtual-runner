@@ -9,14 +9,14 @@ function metres(a, b) {
 
 class Tracker {
   constructor(goalPace) { // 초/km
-    this.goal = goalPace; this.fixed = 0; this.tail = 0; this.speed = 0; this.alt = null;
+    this.goal = goalPace; this.fixed = 0; this.tail = 0; this.speed = 0; this.quick = 0; this.alt = null; // quick: 화면에 쓰는 speed 보다 빨리 따라가는 속도. 소리의 자리에 쓴다
     this.flow = 0; this.flowOk = true; // 마지막 확정 지점부터 속도로 잰 거리
     this.moved = 0; this.since = null; this.anchor = null; this.last = null; this.recent = [];
   }
   start(t) { this.since = t; }
   pause(t) {
     this.moved = this.elapsed(t); this.since = null;
-    this.fixed += this.tail; this.tail = 0; this.anchor = null; this.total = null; this.last = null; this.recent = []; this.speed = 0;
+    this.fixed += this.tail; this.tail = 0; this.anchor = null; this.total = null; this.last = null; this.recent = []; this.speed = this.quick = 0;
   }
   elapsed(t) { return this.moved + (this.since === null ? 0 : (t - this.since) / 1000); }
 
@@ -38,7 +38,7 @@ class Tracker {
     while (this.recent.length > 2 && p.t - this.recent[0].t > 12000) this.recent.shift();
     const a = this.recent[0], byPos = Math.max(0, (this.fixed + this.tail - a.d) / Math.max(1, (p.t - a.t) / 1000));
     const v = p.speed !== null && p.speed >= 0 ? p.speed : byPos;
-    this.speed += (v - this.speed) * (this.speed ? 1 - Math.exp(-dt / 4) : 1);
+    this.speed += (v - this.speed) * (this.speed ? 1 - Math.exp(-dt / 4) : 1); this.quick += (v - this.quick) * (this.quick ? 1 - Math.exp(-dt / 1.6) : 1);
     return true;
   }
   // 시계가 보내는 속도로 거리를 쌓는다. total 은 시계가 직접 잰 누적 거리(m)로, 없으면 null
@@ -47,11 +47,11 @@ class Tracker {
     const raw = this.last ? Math.max(0, (t - this.last.t) / 1000) : 0, dt = Math.min(5, raw); // 신호가 늦게 와도 누적 거리로 빠진 만큼 채운다
     const step = total !== null && this.total != null && total >= this.total && total - this.total < Math.max(60, 12 * raw) ? total - this.total : v * dt;
     this.fixed += this.tail + step; this.tail = 0; this.anchor = null; this.total = total;
-    this.speed += (v - this.speed) * (this.speed ? 1 - Math.exp(-dt / 3) : 1); this.last = { t };
+    this.speed += (v - this.speed) * (this.speed ? 1 - Math.exp(-dt / 3) : 1); this.quick += (v - this.quick) * (this.quick ? 1 - Math.exp(-dt / .8) : 1); this.last = { t };
   }
   // 위치는 1초쯤마다 오므로 그 사이는 지금 속도로 최대 2초까지만 이어 준다
   distance(t) {
-    const ahead = this.last && this.since !== null ? Math.min(2, Math.max(0, (t - this.last.t) / 1000)) * this.speed : 0;
+    const ahead = this.last && this.since !== null ? Math.min(2, Math.max(0, (t - this.last.t) / 1000)) * this.quick : 0;
     return this.fixed + this.tail + ahead;
   }
   gap(t) { return this.elapsed(t) * 1000 / this.goal - this.distance(t); } // +면 러너가 앞

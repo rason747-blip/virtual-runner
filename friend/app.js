@@ -3,8 +3,8 @@ const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
 const S = { goal: 330, len: 5, hr: 'off', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, slow: 0, every: '1', bend: 0, reps: 6, rep: '400', rest: '200', restBy: 'time', pause: '90', warm: 'on', cool: 'on', cad: 180, age: 0 };
-try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; if (!(o.main >= 4)) delete o.hr; if (!(o.main >= 3)) { delete o.len; delete o.by; } delete o.ear; delete o.step; Object.assign(S, o); } catch {}
-S.main = 4; // 기본이 1: '봐주지 않기', 3: 거리 5km, 4: 심박수 '무시하기'로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
+try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; if (!(o.main >= 5)) delete o.mode; if (!(o.main >= 4)) delete o.hr; if (!(o.main >= 3)) { delete o.len; delete o.by; } delete o.ear; delete o.step; Object.assign(S, o); } catch {}
+S.main = 5; // 5: 시계를 연결해도 페이스는 휴대폰이 잰다. 기본이 1: '봐주지 않기', 3: 거리 5km, 4: 심박수 '무시하기'로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const runs = () => { const a = get('runs', []); return Array.isArray(a) ? a.filter(r => r && r.d > 0 && r.s > 0 && Array.isArray(r.p)) : []; }, lastRun = () => runs().filter(r => !r.reps && r.d >= 1000 && r.p.length >= 10).at(-1) || null;
@@ -82,7 +82,7 @@ function ui() {
   $('hrT').textContent = S.hr === 'off' ? '친구가 심박수를 따지지 않습니다. 화면과 기록에는 그대로 나옵니다. 몸이 이상하면 바로 멈추세요.' : T === 'int' ? `쉬는 동안 ${at(HEART.high)} 아래로 내려올 때까지 최대 1분 더 쉽니다. 시계나 심박계가 있을 때만 씁니다.` : `${at(HEART.high)}부터 승부와 재촉을 멈추고, ${at(HEART.rest)}이 20초 이어지면 쉬어 가자고 합니다. 시계나 심박계가 있을 때만 씁니다.`;
   if (document.activeElement !== $('age')) $('age').value = S.age || ''; $('topT').textContent = (S.age ? `${S.age}세로 계산하면 ${topOf(S.age)}입니다. ` : '') + '직접 잰 값이 있으면 눈금이나 숫자로 바꾸세요. 달리면서 더 높은 값이 1분 넘게 나오면 자동으로 올립니다.';
   const paced = links.some(l => l.run);
-  $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계가 없어도 됩니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
+  $('modeT').textContent = S.mode === 'run' ? '거리와 페이스를 휴대폰 위치로 잽니다. 야외에서 추천합니다. 시계 앱을 연결하면 시작과 멈춤은 시계를 따릅니다.' : links.length && !paced ? '연결한 기기는 페이스를 보내지 않습니다. 휴대폰 위치를 골라 주세요.' : '페이스를 보내는 시계나 발 센서가 있을 때 고르세요. 러닝머신에서도 쓸 수 있습니다. 신호가 끊기면 휴대폰 위치로 잽니다.';
   $('leadT').textContent = T === 'int' ? S.lead === 'soft' ? '조금만 앞에서 이끌어 줍니다.' : '정한 페이스 그대로 치고 나갑니다. 뒤처져도 다음 번은 나란히 출발합니다.' : S.lead === 'soft' ? '돌아와 이끌어 주고, 그래도 힘들면 목표를 낮춥니다.' : S.with === 'pace' ? '끝까지 목표 페이스로 달립니다. 멀어지면 다른 러너가 뒤에서 와서 앞을 달려 줍니다.' : '끝까지 목표 페이스로 달리고, 멀어지면 거리를 알려 줍니다.';
   const t = Date.now(), ok = fix && fix.acc <= RUN.maxAcc || watchRuns(t); off = S.mode === 'run' && gpsId === null; $('start').disabled = !ok && !off; $('start').textContent = ok ? '같이 달리기' : off ? '위치 켜고 달리기' : S.mode === 'run' ? '위치를 찾는 중' : paced ? '페이스 신호를 기다리는 중' : '기기를 연결해 주세요';
   snd.goal = T === 'pace' ? S.goal : 0; if (snd.bags.start) snd.bags.start = null; snd.voice = S.voice; snd.ear = S.ear; snd.fit = S.fit; snd.route(); try { localStorage.setItem('friend', JSON.stringify(S)); } catch {}
@@ -147,19 +147,19 @@ function cloud(code) {
     if (!v || first || v.n === seen) return; seen = v.n; const t = Date.now(); // 처음 받는 값은 지난번 것일 수 있어 쓰지 않는다
     if (v.h > 0 && owns('beatBy', l, watch.beatAt, t)) { watch.beat = v.h; watch.beatAt = t; }
     if (owns('runBy', l, watch.runAt, t)) { Object.assign(watch, { speed: v.v || 0, total: v.d ?? null, cadence: v.c > 0 && v.c < 120 && v.v > 1.8 ? v.c * 2 : v.c || 0, // 한 발만 센 값이면 두 배
-      state: v.s, more: v, runAt: t }); if (tr && !demo && S.mode === 'virtual' && v.s === 1) { follow(t); tr.watch(watch.speed, watch.total, t); } }
-    say(v.s === 1 ? '달리는 중, 페이스와 심박수 등 받는 중' : '연결됨, 시계에서 시작을 누르면 출발');
+      state: v.s, more: v, runAt: t }); if (tr && !demo) { follow(t); if (tr && S.mode === 'virtual' && v.s === 1) tr.watch(watch.speed, watch.total, t); } }
+    say(v.s === 1 ? '연결됨, 시계와 함께 달리는 중' : '연결됨, 시계에서 시작을 누르면 출발');
   });
   es.addEventListener('cancel', () => { es.close(); say('연결 코드가 맞지 않습니다'); }); es.onerror = () => { if (es?.readyState === 2) say('연결 코드가 맞지 않습니다'); };
 }
-$('codeB').onclick = () => { const c = $('code').value.trim().replace(/\.json$/, ''); if (!okCode(c)) { $('codeT').textContent = '연결 코드를 다시 확인해 주세요.'; return; } $('codeT').textContent = '저장했습니다.'; $('code').value = ''; try { localStorage.setItem('watchCode', c); } catch {} S.mode = 'virtual'; cloud(c); };
+$('codeB').onclick = () => { const c = $('code').value.trim().replace(/\.json$/, ''); if (!okCode(c)) { $('codeT').textContent = '연결 코드를 다시 확인해 주세요.'; return; } $('codeT').textContent = '저장했습니다. 페이스는 휴대폰이 재고, 시작과 멈춤은 시계를 따릅니다.'; $('code').value = ''; try { localStorage.setItem('watchCode', c); } catch {} cloud(c); };
 $('codeOff').onclick = () => { try { localStorage.removeItem('watchCode'); } catch {} S.mode = 'run'; $('codeT').textContent = '연결을 지웠습니다.'; cloud(null); };
-// 시계의 시작, 일시정지, 저장을 따라간다
+// 시계의 시작, 일시정지, 저장을 따라간다. 페이스를 무엇으로 재든 똑같이 따른다. 웹, 아이폰, 안드로이드가 이 코드를 같이 쓴다
 let auto = false, ran = false, night = false, cheer = 0, spoke = false;
 function follow(t) {
-  if (!tr || demo || S.mode !== 'virtual' || !watch.runBy?.cloud || t - watch.runAt > 15000) return;
-  if (watch.state === 1) { ran = true; if (auto) { auto = false; tr.start(t); tr.total = tr.held ?? null; snd.run(true); } }
-  else if (tr.since !== null) { tr.pause(t); auto = true; snd.run(false); }
+  if (!tr || demo || !watch.runBy?.cloud || t - watch.runAt > 15000) return; const own = S.mode !== 'virtual'; // own: 휴대폰이 잰다. 시계를 한 번도 시작하지 않았으면 시계 없이 달리는 것으로 본다
+  if (watch.state === 1) { ran = true; if (auto) { auto = false; tr.start(t); if (!own) tr.total = tr.held ?? null; snd.run(true); $('pause').textContent = '일시정지'; hum(); } }
+  else if (tr.since !== null && (!own || ran)) { tr.pause(t); auto = true; snd.run(false); hum(); }
   if (auto) tr.held = watch.total;
   if (watch.state === 3 && ran) finish();
 }
@@ -226,7 +226,7 @@ function playScene(k) {
 }
 // 거리를 소리의 느낌으로 바꿔 넘긴다. old: 비교해 들을 때의 예전 소리
 let whose = false; // 가까이에서 들리는 사람이 친구가 아닌지
-function sense(dt, o, n) { if (n.body !== whose) { whose = n.body; feel = new Feel(); } const g = whose ? n.gap : gap; snd.level = n.level; snd.other = whose; snd.far = gap; feel.step(dt, g, o); const x = snd.old; snd.gap = x ? g : feel.at; snd.warm = x ? 0 : feel.warm; snd.calm = x ? 0 : feel.calm; snd.brush = x ? 0 : feel.pass; snd.hunt = x ? 0 : feel.hunt; snd.win = x ? 0 : feel.win; }
+function sense(dt, o, n) { if (n.body !== whose) { whose = n.body; feel = new Feel(); } const g = whose ? n.gap : gap; const see = scene || o.run === false ? g : feel.ahead(dt, g, g + tr.distance(prev), tr.quick); snd.level = n.level; snd.other = whose; snd.far = gap; feel.step(dt, see, { ...o, raw: g }); const x = snd.old; snd.gap = x ? g : feel.at; snd.warm = x ? 0 : feel.warm; snd.calm = x ? 0 : feel.calm; snd.brush = x ? 0 : feel.pass; snd.hunt = x ? 0 : feel.hunt; snd.win = x ? 0 : feel.win; }
 const hail = sec => { const s = snd.hail(sec); $('say').textContent = `러너: ${s || pace(sec) + ' 페이스'}`; };
 function play(dt) {
   const c = scene; if (c.off) return; c.s += dt; gap = pathAt(c.at, c.s); const n = c.who; if (c.on) { n.on = c.s > c.on[0] && c.s < c.on[1]; n.gap = pathAt(c.near, c.s); n.phase = n.gap < 4 ? 'come' : 'run'; n.fade(dt); } sense(dt, { busy: !!c.hard, fast: c.fast || 1 }, n); if (c.lift) c.heard.lift = Math.max(0, (c.at[0][1] - gap) / 10); snd.heard = n.body ? Math.abs(n.gap) : c.heard.heard(gap); const to = n.body ? n.effort : c.hard?.(c.s) || 0; snd.effort += (to - snd.effort) * (1 - Math.exp(-dt / 2));
@@ -271,7 +271,7 @@ function tick() {
     const n = bud.next; if (n.call && !k && !snd.talking) { hail(n.call); n.call = 0; bud.talker.last = el; bud.behind.hold(); } // 친구가 말하는 중이면 끝난 뒤에 말한다
   }
   if (bud.metres) $('wrap').hidden = true;
-  const w = watchRuns(t) && !demo ? watch.more : null, more = w ? [['상승 m', w.u], ['파워 W', w.w], ['칼로리', w.k]].filter(x => x[1] != null).map(x => [x[0], Math.round(x[1])]) : [];
+  const w = watch.runBy?.cloud && t - watch.runAt < 15000 && !demo ? watch.more : null, more = w ? [['상승 m', w.u], ['파워 W', w.w], ['칼로리', w.k]].filter(x => x[1] != null).map(x => [x[0], Math.round(x[1])]) : [];
   $('nums').innerHTML = [['페이스', pace(tr.pace())], ['거리 km', (mine / 1000).toFixed(2)], ['시간', clock(el)], ['심박수', beat ?? '-'], ['평균 페이스', pace(tr.average(t))], ['케이던스', c || '-'], ...more].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join('');
   const put = (dot, gap) => { const u = Math.max(0, Math.min(1, gap / 5)); dot.left = (60 + 24 * (1 - u * u * (3 - 2 * u))).toFixed(1) + '%'; dot.top = (gap > 0 ? 62 - 52 * (1 - Math.exp(-gap / 14)) : 62 + 28 * (1 - Math.exp(gap / 10))).toFixed(1) + '%'; }, nx = scene ? scene.who : bud.next; put($('dotF').style, gap); $('dotN').hidden = !nx.on; if (nx.on) put($('dotN').style, nx.gap); // 위쪽이 앞. 소리와 같이 앞서면 정면, 뒤지면 오른쪽 뒤에 있다
   $('run').classList.toggle('race', !scene && (bud.duel.racing || bud.reps?.phase === 'go'));
@@ -281,7 +281,7 @@ function tick() {
   $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? handy ? '멈춤. 이어폰 버튼을 누르면 이어집니다' : '멈춤' : scene ? scene.off ? '끝났습니다. 한 번 더 누르면 다시 들려줍니다.' : scene.t : demo ? '상황을 골라 들을 수 있습니다'  : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : drill ? drill : bud.duel.racing ? bud.duel.phase === 'sprint' ? '결승선 승부' : `승부 ${Math.max(0, Math.ceil(DUEL.len - el + bud.duel.at))}초` : bud.metres && mine > bud.metres ? `보너스 ${((mine - bud.metres) / 1000).toFixed(2)} km` : bud.open && bud.metres ? `마무리까지 ${Math.ceil((bud.metres - mine) / 10) * 10} m` : bud.tired ? '편하게 달리는 중' : R ? '다 했습니다. 천천히 풀어 주세요.' : bud.mode === 'stop' ? '잠깐 멈춤' : bud.mode === 'walk' ? '같이 걷는 중' : !bud.past && fr.goal !== S.goal ? `지금 목표 ${pace(fr.goal)}` : nx.on ? nx.phase === 'come' ? '뒤에서 다른 러너가 옵니다' : `앞 러너 ${pace(nx.sec)} 페이스, ${Math.max(0, Math.round(nx.gap))} m 앞` : '';
 }
 setInterval(tick, 250);
-$('pause').onclick = () => { const t = Date.now(); if (auto) return; if (tr.since === null) { tr.start(t); snd.run(!scene?.off); $('pause').textContent = '일시정지'; } else { tr.pause(t); snd.run(false); $('pause').textContent = '계속 달리기'; } hum(); };
+$('pause').onclick = () => { const t = Date.now(); if (auto && t - watch.runAt < 15000) return; auto = false; if (tr.since === null) { tr.start(t); snd.run(!scene?.off); $('pause').textContent = '일시정지'; } else { tr.pause(t); snd.run(false); $('pause').textContent = '계속 달리기'; } hum(); };
 $('end').onclick = () => {
   if (scene) { scene = tr = null; demo = false; snd.run(false); lock?.release?.().catch(() => {}); show('setup'); return ui(); }
   const t = Date.now(), el = tr.elapsed(t), mine = tr.distance(t);
@@ -326,6 +326,6 @@ $('home').onclick = () => { show('setup'); ui(); };
 let hold = 0; $('lockB').onclick = () => $('lock').hidden = false;
 $('lock').onpointerdown = () => { clearTimeout(hold); hold = setTimeout(() => $('lock').hidden = true, 2000); }; for (const e of ['pointerup', 'pointercancel', 'pointerleave']) $('lock').addEventListener(e, () => clearTimeout(hold));
 $('lock').oncontextmenu = e => e.preventDefault();
-try { const h = decodeURIComponent(location.hash.slice(3)); if (location.hash.startsWith('#w=') && okCode(h)) { localStorage.setItem('watchCode', h); S.mode = 'virtual'; history.replaceState(null, '', location.pathname); } const c = localStorage.getItem('watchCode'); if (c && okCode(c)) cloud(c); } catch {}
+try { const h = decodeURIComponent(location.hash.slice(3)); if (location.hash.startsWith('#w=') && okCode(h)) { localStorage.setItem('watchCode', h); history.replaceState(null, '', location.pathname); } const c = localStorage.getItem('watchCode'); if (c && okCode(c)) cloud(c); } catch {}
 receive(); setInterval(() => { if (!tr && !$('setup').hidden && S.mode === 'virtual') ui(); }, 2000); ui();
 }

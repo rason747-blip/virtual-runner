@@ -1,5 +1,5 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '8', NEW = { 'sfx.mp3': '13', 'sounds.json': '13', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '9', 'lead-f.mp3': '9', 'lead-m.mp3': '9' }; // 파일을 바꾸면 올린다
+const VER = '8', NEW = { 'sfx.mp3': '13', 'sounds.json': '13', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '9', 'lead-f.mp3': '9', 'lead-m.mp3': '9', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
 const GUST = 1.2; // 바람의 크기
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
 // 귀 울림 표(ears-N.bin). 친구가 지나는 길의 자리마다 왼발, 오른발, 머리에서 두 귀까지의 울림이 들어 있다. 아이폰 앱도 같은 표를 쓴다
@@ -119,10 +119,10 @@ class FriendSound {
     this.talking = s;
     s.onended = () => { if (this.talking === s) { this.talking = null; this.duck.gain.setTargetAtTime(1, this.ac.currentTime, .3); } }; return text;
   }
-  // 다음 사람이 나타나며 자기 페이스를 알려 준다. 친구와 다른 목소리로 말한다
+  // 다음 사람이 나타나며 자기 페이스를 알려 준다. 친구와 다른 목소리의 존댓말로, 두 가지 말을 번갈아 쓴다
   hail(sec) {
-    const i = Math.round((sec - 190) / 10), c = this.hails?.[this.voice === 'f' ? 'm' : 'f'][i]; if (!this.ready || !c || this.buf.next === undefined) return '';
-    this.hush(); const t = this.ac.currentTime; this.duck.gain.setTargetAtTime(.6, t, .12); this.before = []; this.hailing = true; return this.speak(this.clip(this.buf.next, c, t + .05, 1, 1, this.hey), this.map.lines.pace[i]);
+    const i = Math.round((sec - 190) / 10), k = this.kind = this.kind === 'a' ? 'b' : 'a', c = this.hails?.[this.voice === 'f' ? 'm' : 'f'][k][i]; if (!this.ready || !c || this.buf.next === undefined) return '';
+    this.hush(); const t = this.ac.currentTime; this.duck.gain.setTargetAtTime(.6, t, .12); this.before = []; this.hailing = true; return this.speak(this.clip(this.buf.next, c, t + .05, 1, 1, this.hey), this.hails.lines[k][i]);
   }
   hush() { if (this.talking) { for (const s of [...(this.before || []), this.talking]) try { s?.stop(); } catch {} this.talking = this.before = null; } this.duck?.gain.setTargetAtTime(1, this.ac.currentTime, .1); }
   // 귀에 맞는 번호를 고를 때: 친구가 뒤에서 와서 오른쪽을 지나 앞으로 간다

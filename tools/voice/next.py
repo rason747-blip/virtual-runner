@@ -1,9 +1,10 @@
-# 다음 사람이 나타나며 하는 페이스 말만 lead-*.mp3 에서 잘라 작은 파일로 묶는다. 쓰는 법: python next.py <friend 폴더>
-import json,subprocess,sys,numpy as np
-F=sys.argv[1]+'/';D=json.load(open(F+'lead.json'));R=44100;out={}
-for v in 'fm':
-    x=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',F+f'lead-{v}.mp3','-f','f32le','-ac','1','-ar',str(R),'-'],capture_output=True,check=True).stdout,'<f4');a=[];o=[np.zeros(R//5,'f4')];n=R//5
-    for at,ln in D[v]['pace']:
-        s=x[int(at*R):int((at+ln)*R)];a.append([round(n/R,3),ln]);o+=[s,np.zeros(R//5,'f4')];n+=len(s)+R//5
-    subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ac','1','-ar',str(R),'-i','-','-b:a','160k',F+f'next-{v}.mp3'],input=np.concatenate(o).tobytes(),check=True);out[v]=a
-json.dump(out,open(F+'next.json','w'),separators=(',',':'))
+# 다음 사람의 말(존댓말 두 가지 x 페이스 45개 x 두 목소리)을 next-*.mp3 와 next.json 으로 묶는다. 고른 녹음은 score10.py 가 정한다
+import json,sys,subprocess,librosa,numpy as np,soundfile as sf
+from lines10 import L
+src=open('pack.py').read();src=src[:src.index("J={'lines'")].replace("/home/user/runner-voice/",sys.argv[1]+'/').replace('from lines import L\n','');exec(src)
+J={'lines':{k[-1]:v for k,v in L.items()}}
+for g,d in(('f','f10'),('m','m10')):
+    S=json.load(open(d+'.json'));keys=[(k,i) for k in L for i in range(45)]
+    pos=sprite([loud(trim(sf.read(f'{d}/{k}{i}_{S[f"{k}{i}"][0][1]}.wav')[0])) for k,i in keys],f'next-{g}.mp3');J[g]={'a':pos[:45],'b':pos[45:]}
+    print(g,'길이',min(p[1] for p in pos),max(p[1] for p in pos))
+json.dump(J,open(O+'next.json','w'),ensure_ascii=False,separators=(',',':'))

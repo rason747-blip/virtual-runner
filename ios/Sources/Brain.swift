@@ -6,7 +6,7 @@ import UIKit
 
 /// 친구의 판단(웹판 JS)을 돌리고 위치, 움직임, 소리, 화면을 이어 준다. 화면이 꺼져도 위치와 소리가 앱을 깨워 둔다
 final class Brain: NSObject, CLLocationManagerDelegate {
-    private let js = JSContext()!, gps = CLLocationManager(), motion = CMMotionManager(), sound = Sound()
+    private let js = JSContext()!, gps = CLLocationManager(), motion = CMMotionManager(), sound = Sound(), wire = Wire()
     private weak var screen: Screen?
     private var app: JSValue!, timer: Timer?, wantGps = false, booted = false, shown = true
     private let test = Log.test; private var beats = 0
@@ -64,6 +64,7 @@ final class Brain: NSObject, CLLocationManagerDelegate {
             fa_set(Float(a[0].toDouble()), Float(a[1].toDouble()), Float(a[2].toDouble()), b(3), b(4), b(5), b(6), b(7), Float(a[9].toDouble()), Float(a[10].toDouble()), Float(a[11].toDouble()), Float(a[12].toDouble()), Float(a[13].toDouble()), Float(a[14].toDouble())); fa_next(Float(a[15].toDouble()), Float(a[16].toDouble()), b(17)); self?.sound.keep(a[8].toBool())
         }
         let remote: @convention(block) (Int32) -> Void = { [weak self] k in self?.sound.remote(Int(k)) }; sound.pressed = { [weak self] in self?.call("press", []) }; put("remote", unsafeBitCast(remote, to: AnyObject.self))
+        let stream: @convention(block) (String) -> Void = { [weak self] u in self?.wire.open(u) }; wire.got = { [weak self] s in self?.call("stream", [s as Any? ?? NSNull()]) }; put("stream", unsafeBitCast(stream, to: AnyObject.self))
         let log: @convention(block) (String) -> Void = { [weak self] s in self?.log(s) }
         put("post", unsafeBitCast(post, to: AnyObject.self)); put("stored", unsafeBitCast(stored, to: AnyObject.self)); put("store", unsafeBitCast(store, to: AnyObject.self)); put("read", unsafeBitCast(read, to: AnyObject.self)); put("gps", unsafeBitCast(gpsOn, to: AnyObject.self)); put("share", unsafeBitCast(share, to: AnyObject.self)); put("audio", unsafeBitCast(audio, to: AnyObject.self)); put("voice", unsafeBitCast(voice, to: AnyObject.self))
         put("ears", unsafeBitCast(ears, to: AnyObject.self)); put("spot", unsafeBitCast(spot, to: AnyObject.self)); put("say", unsafeBitCast(say, to: AnyObject.self)); put("hush", unsafeBitCast(hush, to: AnyObject.self)); put("talking", unsafeBitCast(talking, to: AnyObject.self)); put("sound", unsafeBitCast(set, to: AnyObject.self)); put("log", unsafeBitCast(log, to: AnyObject.self)); js.setObject(n, forKeyedSubscript: "N" as NSString)
@@ -101,4 +102,18 @@ final class Brain: NSObject, CLLocationManagerDelegate {
             log("\(shown ? "화면켜짐" : "화면꺼짐") 소리 \(sound.state) 높이 \(String(format: "%.3f", sound.peak())) | \(v)")
         }
     }
+}
+
+/// 시계가 보내는 신호를 계속 받는다. 끊기면 nil 을 알리고, 다시 잇는 것은 shim.js 가 정한다
+final class Wire: NSObject, URLSessionDataDelegate {
+    private var session: URLSession?
+    var got: ((String?) -> Void)?
+    func open(_ address: String) {
+        session?.invalidateAndCancel(); session = nil
+        guard let u = URL(string: address), u.scheme == "https" else { return }
+        var r = URLRequest(url: u); r.setValue("text/event-stream", forHTTPHeaderField: "Accept"); r.timeoutInterval = 60 // 신호가 없어도 30초마다 확인 글이 온다
+        let s = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: .main); session = s; s.dataTask(with: r).resume()
+    }
+    func urlSession(_ s: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) { if s === session { got?(String(decoding: data, as: UTF8.self)) } }
+    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) { if s === session { s.finishTasksAndInvalidate(); session = nil; got?(nil) } }
 }
