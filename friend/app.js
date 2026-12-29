@@ -211,7 +211,7 @@ function plan(isDemo) {
   return { ...o, past: past && new Past(past), who: S.with === 'rv' ? 'rv' : 'me', back, night, intro, duel: { on: on && S.train === 'pace', final: on, edge: y.edge }, praise: () => facts()[0] };
 }
 const facts = () => { const t = Date.now(), a = runs(); return bud.log.facts({ d: tr.distance(t), s: tr.elapsed(t), best: Math.max(0, ...a.map(r => r.d)), last: a.filter(r => !r.reps).at(-1) || null }).filter((k, i, l) => !bud.reps || k === 'plong' || k === 'pbase').concat(bud.reps ? ['pbase'] : []).slice(0, bud.reps ? 1 : 9); };
-const SKY = { pace: '#c5402a', build: '#15578f', int: '#d39a45' }; // 훈련마다 다른 트랙 색
+const SKY = { pace: '#c5402a', build: '#15578f', int: '#d99c22' }; // 훈련마다 다른 트랙 색
 const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : id === 'setup' ? SKY[S.train] : '#c5402a'; };
 // 미리 듣기에서 골라 듣는 상황. 실제로는 몇 분 걸리는 일을 20초 남짓으로 줄여 들려준다. only: 그 방식에서만 생기는 일
 // [초, 앞뒤 m] 를 이어서 움직이고, say 의 [초, 말, 번호] 를 말한다. hard: 친구가 힘든 정도. lift: 따라잡는 동안 발소리가 또렷해진다

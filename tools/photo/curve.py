@@ -40,9 +40,9 @@ sun=(x/W-.5)*.5-(y/H-.42)*.55 # 오른쪽 위에서 드는 빛
 if GOLD:sun,wide,run=sun*.45,wide*.38,run*.45
 tone=1+.022*wide+.016*run+.022*lane+.26*sun+(.085*B+.06*G1 if GOLD else .15*B+.10*G1)
 hue=.5+.17*G2+.04*wide+.09*mid+.035*run+.25*sun
-C3=np.array([[192,130,54],[211,149,68],[226,170,98]] if GOLD else [[14,80,146],[22,112,172],[50,146,194]]);col=np.stack([np.interp(hue,[0,.5,1],C3[:,k]) for k in range(3)],-1)*tone[...,None]
-pale=np.clip((G3-1.25)*1.3,0,1)[...,None]*.42;col=col*(1-pale)+np.array([246,210,146] if GOLD else [118,182,212])*pale # 드문드문 바랜 알갱이
-dark=np.clip((-G3-1.35)*1.3,0,1)[...,None]*.40;col=col*(1-dark)+np.array([146,88,24] if GOLD else [8,44,84])*dark
+C3=np.array([[198,132,14],[219,155,24],[236,180,52]] if GOLD else [[14,80,146],[22,112,172],[50,146,194]]);col=np.stack([np.interp(hue,[0,.5,1],C3[:,k]) for k in range(3)],-1)*tone[...,None]
+pale=np.clip((G3-1.25)*1.3,0,1)[...,None]*.42;col=col*(1-pale)+np.array([250,214,112] if GOLD else [118,182,212])*pale # 드문드문 바랜 알갱이
+dark=np.clip((-G3-1.35)*1.3,0,1)[...,None]*.40;col=col*(1-dark)+np.array([150,88,6] if GOLD else [8,44,84])*dark
 START,FAR,BEND=9.2,50,30;LW=.075;rough=.0022*G1+.0022*G3 # 칠의 가장자리는 알갱이를 따라 우툴두툴하다
 near=np.abs(n-np.round(n))*1.22;cov=lambda d,half:np.clip((half-d+rough)/px+.5,0,1)
 if GOLD:
