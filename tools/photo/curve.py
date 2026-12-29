@@ -23,8 +23,9 @@ def look(M,u,v,foot): # 멀수록 뭉개진 그림에서 가져와 자글거리�
     return o
 W,H,S=1000,2100,2;HI,F,TOP,END=5.2,None,7.5,54 # 눈높이(m), 맨 위와 맨 아래의 내려다보는 각도
 if GOLD:H,HI,TOP,END=2100,4.6,2.6,59.5
-F=H/2/np.tan(np.radians((END-TOP)/2));P=np.radians((END+TOP)/2)
-y,x=np.mgrid[0:H*S,0:W*S]/S+.25;a=(x-W/2)/F;b=(y-H/2)/F
+H0,H=H,2560 # 구도는 H0 로 잡고 발밑 쪽으로 더 그려 둔다. 주소창 뒤까지 덮고도 남아야 한다
+F=H0/2/np.tan(np.radians((END-TOP)/2));P=np.radians((END+TOP)/2)
+y,x=np.mgrid[0:H*S,0:W*S]/S+.25;a=(x-W/2)/F;b=(y-H0/2)/F
 dy=-np.sin(P)-b*np.cos(P);dz=np.cos(P)-b*np.sin(P);k=HI/-dy;X,Z=a*k,dz*k;px=k/F # 바닥 위의 자리(m)와 한 점의 크기
 C,R0=(18.6,17.5),17.2;r=np.hypot(X-C[0],Z-C[1]);th=np.degrees(np.arctan2(Z-C[1],X-C[0]))%360
 rng=np.random.default_rng(7)
@@ -36,7 +37,7 @@ if GOLD:n=X/1.22+40;arc,r=Z,X # 곧은 레인. 가운데 선이 화면 한가운
 far=lambda c,u,v,m:look(mips(c),u/m,v/m,px*c.shape[0]/m)
 wide=far(cloud(512,34,34),X,Z,17.3)+.7*far(cloud(512,11,11),Z,X,9.1);run=far(cloud(512,60,3.2),arc,r,13.7) # 넓은 색 차이, 뛰는 방향으로 난 자국
 lane=np.array([.2,-.5,.4,-.1,.6,-.4,.1,.5,0,0])[(n%8).astype(int) if GOLD else np.clip(n,0,9).astype(int)];mid=np.exp(-((n%1-.5)/.2)**2)*(GOLD|(n<8)) # 레인마다 조금씩 다르고, 가운데가 발길에 바랬다
-sun=(x/W-.5)*.5-(y/H-.42)*.55 # 오른쪽 위에서 드는 빛
+sun=(x/W-.5)*.5-(y/H0-.42)*.55 # 오른쪽 위에서 드는 빛
 if GOLD:sun,wide,run=sun*.45,wide*.38,run*.45
 tone=1+.022*wide+.016*run+.022*lane+.26*sun+(.085*B+.06*G1 if GOLD else .15*B+.10*G1)
 hue=.5+.17*G2+.04*wide+.09*mid+.035*run+.25*sun
