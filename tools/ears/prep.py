@@ -14,23 +14,10 @@ def load(s):
             a,e=map(int,re.findall(r'azi_(-?\d+)_ele_(-?\d+)_',f)[0])
             if e in(-60,-50,-40,-30,-20,-10,0) and a%5==0: g[((360-a)%360,e)]=f
         els=[-60,-50,-40,-30,-20,-10,0]
-    else:
-        for f in glob.glob(f'c/hrtf_base/IRCAM/IRC_{s}_C/*.wav'):
-            a,e=map(int,re.findall(r'T(\d+)_P(\d+)',f)[0]);e=e-360 if e>180 else e
-            if e<=0:g[((360-a)%360,e)]=f
-        els=[-45,-30,-15,0]
-    st=5 if s=='sadie' else 15;gz=np.arange(0,181,st);L=np.zeros((len(gz),len(els),2,N//2+1));D=np.zeros((len(gz),len(els)))
+    st=5;gz=np.arange(0,181,st);L=np.zeros((len(gz),len(els),2,N//2+1));D=np.zeros((len(gz),len(els)))
     for i,a in enumerate(gz):
         for j,e in enumerate(els):
             h,r=sf.read(g[(a,e)]);h=resample_poly(h,147,160,axis=0) if r==48000 else h;m,d=an(h);L[i,j]=m.T;D[i,j]=d
     return gz,np.array(els),L,D
 if __name__=='__main__':
-    from concurrent.futures import ProcessPoolExecutor
-    ids=['sadie']+sorted(re.findall(r'IRC_(\d+)_C$',d)[0] for d in glob.glob('c/hrtf_base/IRCAM/IRC_*_C'))
-    with ProcessPoolExecutor(4) as x: R=dict(zip(ids,x.map(load,ids)))
-    np.save('all.npy',R,allow_pickle=True);f=np.fft.rfftfreq(N,1/44100);b=[(3000,5000),(5000,7000),(7000,9000),(9000,12000),(12000,16000)]
-    B=lambda L:np.array([L[...,(f>=l)&(f<h)].mean(-1)*8.686 for l,h in b]).T
-    for s in ids:
-        if s not in R: continue
-        gz,els,L,D=R[s];z=len(els)-1;at=lambda a:L[list(gz).index(a),z,1];df=B(at(30)-at(150))
-        if s in('sadie','1008','1013','1022','1031','1032','1048','1053'): print(s,'시간차 90도 %.0f us'%(D[list(gz).index(90),z]/.0441),'세기차 90도 %.1f dB'%((L[list(gz).index(90),z,1]-L[list(gz).index(90),z,0])[(f>1000)&(f<8000)].mean()*8.686),'앞-뒤 차이(dB)',df.round(1))
+    np.save('all.npy',{'sadie':load('sadie')},allow_pickle=True)

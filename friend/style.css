@@ -8,7 +8,7 @@ html{background:var(--bg);overflow-x:hidden}body{margin:0;color:var(--ink);font:
 h1,h2,button,summary,dt,#where,#say,.praise{font-weight:800}
 .num{font-family:var(--num);font-weight:400;font-variant-numeric:tabular-nums;line-height:.86}
 h1{font-size:17px;line-height:1.3;margin:0}h2{font-size:15px;line-height:1.3;margin:38px 0 0;color:var(--dim)}h2 small{font:800 15px var(--body);color:var(--sun);margin-left:8px}
-p{margin:0}.dim{color:var(--dim);font-size:14.5px;margin-top:12px}.foot{margin-top:26px;font-size:13px}
+p{margin:0}.dim{color:var(--dim);font-size:14.5px;margin-top:12px}.foot{margin-top:26px;font-size:13px}.foot a{color:inherit}
 button{font:800 16px/1.2 var(--body);min-height:48px;padding:10px 0;border:0;border-radius:0;background:none;color:var(--ink);touch-action:manipulation}
 button:active:not(:disabled){opacity:.6}button:disabled{color:var(--dim);opacity:.55}:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 main{padding:0 var(--pad) 28px}#leadTop h2,#leadTop[hidden]+h2{margin-top:22px}#leadTop+h2{margin-top:26px}#leadTop .dim{margin-top:2px}

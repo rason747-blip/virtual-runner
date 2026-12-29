@@ -1,7 +1,7 @@
 // 화면. 판단은 하지 않고, 누른 것을 앱에 보내고 앱이 보낸 값을 그린다
 (() => {
   const send = (k, v) => webkit.messageHandlers.n.postMessage([k, v]);
-  document.querySelector('.foot').firstChild.data = '화면을 꺼도 측정과 소리가 이어집니다. 이어폰 버튼으로 멈추고 이어 달릴 수 있습니다. 음악을 함께 틀면 버튼은 음악에 쓰입니다. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(Ryding, soundmary, MentalSanityOff, Kuroseishin, UncleSigmund)입니다. 귀 울림 자료는 SADIE(University of York, Google)와 IRCAM Listen, 소리 압축 계산은 WebKit에서 가져왔습니다.';
+  document.querySelector('.foot').firstChild.data = '화면을 꺼도 측정과 소리가 이어집니다. 이어폰 버튼으로 멈추고 이어 달릴 수 있습니다. 음악을 함께 틀면 버튼은 음악에 쓰입니다. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 친구 목소리는 AI로 만든 음성입니다. ';
   const all = [...document.body.querySelectorAll('*')], at = new Map(all.map((e, i) => [e, i])), id = e => at.has(e) ? at.get(e) : -1;
   // 첫 버전은 휴대폰 위치만 쓴다. 시계 연결 부분은 숨긴다
   const css = document.createElement('style'); css.textContent = '#modeT,[data-k=mode],#gear>h2:first-of-type,.line:has(#ble),#any,#gear details{display:none!important}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input{-webkit-user-select:text;user-select:text}'; document.head.append(css);

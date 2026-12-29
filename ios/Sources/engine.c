@@ -129,7 +129,34 @@ static void pan(const Table *H, Pan *p, int kind, const float *in, float *l, flo
   for (int e = 0; e < 2; e++) memcpy(p->cur[e], now[e], T * sizeof(float));
 }
 
-// 큰 소리를 눌러 주는 압축기. WebKit DynamicsCompressorKernel(Google, Apple / BSD)의 계산을 옮겼다
+// 큰 소리를 눌러 주는 압축기. WebKit DynamicsCompressorKernel 의 계산을 C 로 옮겼다. 아래는 그 허가 문구다
+/*
+ * Copyright (C) 2011 Google Inc. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ *
+ * 1.  Redistributions of source code must retain the above copyright
+ *     notice, this list of conditions and the following disclaimer.
+ * 2.  Redistributions in binary form must reproduce the above copyright
+ *     notice, this list of conditions and the following disclaimer in the
+ *     documentation and/or other materials provided with the distribution.
+ * 3.  Neither the name of Apple Inc. ("Apple") nor the names of
+ *     its contributors may be used to endorse or promote products derived
+ *     from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY APPLE AND ITS CONTRIBUTORS "AS IS" AND ANY
+ * EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL APPLE OR ITS CONTRIBUTORS BE LIABLE FOR ANY
+ * DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+ * (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+ * LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ * ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+ * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+ * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 static struct { float k, thr, knee, ykneeDb, master, a[5]; float detector, gain, maxDiff; float d[2][1024]; int w; int init; } C;
 static float kneeCurve(float x, float k) { return x < C.thr ? x : C.thr + (1 - expf(-k * (x - C.thr))) / k; }
 static float saturate(float x) { return x < C.knee ? kneeCurve(x, C.k) : undB(C.ykneeDb + (dB(x) - 20) / 12); } // 문턱 -10 dB, 무릎 30 dB, 12:1
@@ -184,7 +211,7 @@ static void block(void) {
       play(FA_CLOTH, t + (int)(iv * .4f * FA_RATE), .5f * (.7f + rnd() * .6f), .9f + rnd() * .2f, 3);
     }
     hard = eff > (hard ? .4f : .55f); int blow = ++puff >= (hard || cad <= 0 ? 2 : 3); if (blow) { puff = 0; out ^= 1; } int c = out; // 편할 때는 세 걸음마다, 힘들 때는 두 걸음마다 숨을 쉰다
-    if (blow && !talking) play((c ? FA_OUT : FA_IN) + (male ? 3 : 0), t, (c ? .5f : .3f) * (1 + .5f * eff) * (.85f + rnd() * .3f), (male && !c ? .84f : 1) * (.96f + rnd() * .1f), 2);
+    if (blow && !talking) play((c ? FA_OUT : FA_IN) + (male ? 3 : 0), t, (c ? .5f : .3f) * (1 + .5f * eff) * (.85f + rnd() * .3f), (.96f + rnd() * .1f), 2);
     step++; next += iv * (1 + (firm ? 0 : (rnd() - .5f) * .03f)) * FA_RATE;
   }
   if (on) next -= B;
