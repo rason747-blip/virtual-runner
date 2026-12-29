@@ -66,7 +66,7 @@ function plot() {
 function ui() {
   $('goal').textContent = pace(S.goal); $('goal').classList.toggle('long', S.goal >= 600); if (document.activeElement !== $('len')) $('len').value = S.len; wide(); $('mins').textContent = S.mins; $('reps').textContent = S.reps; $('cad').textContent = S.cad; $('max').textContent = S.top;
   document.querySelectorAll('[data-k] button').forEach(b => b.setAttribute('aria-pressed', S[b.parentNode.dataset.k] === b.dataset.v));
-  const me = lastRun(), rv = rival(), T = S.train, w = T === 'pace' ? S.with : 'pace'; if (w === 'me' && !me || w === 'rv' && !rv) { S.with = 'pace'; return ui(); }
+  const me = lastRun(), rv = rival(), T = S.train, w = T === 'pace' ? S.with : 'pace'; if (w === 'me' && !me || w === 'rv' && !rv) { S.with = 'pace'; return ui(); } $('skin').classList.toggle('on', T === 'build'); if (!$('setup').hidden) document.querySelector('[name=theme-color]').content = T === 'build' ? '#15578f' : '#c5402a';
   document.querySelector('[data-v=me]').disabled = !me; document.querySelector('[data-v=rv]').disabled = !rv; $('paceBox').hidden = $('leadTop').hidden = w !== 'pace'; $('leadBox').hidden = w !== 'pace' || T === 'int'; $('withBox').hidden = $('byBox').hidden = T !== 'pace'; $('repBox').hidden = T !== 'int'; $('byH').hidden = $('byT').hidden = T === 'int'; $('stepBox').hidden = $('slowBox').hidden = T !== 'build'; $('paceBox').classList.toggle('two', T === 'build');
   $('trainT').innerHTML = HOW[T].map(x => x.replace(/^(.+?): /, '<b>$1</b> ')).join('<br>');
   $('goalT').textContent = T === 'build' ? '마지막 페이스' : T === 'int' ? '빠르게 뛸 페이스' : '1km 페이스';
@@ -211,7 +211,7 @@ function plan(isDemo) {
   return { ...o, past: past && new Past(past), who: S.with === 'rv' ? 'rv' : 'me', back, night, intro, duel: { on: on && S.train === 'pace', final: on, edge: y.edge }, praise: () => facts()[0] };
 }
 const facts = () => { const t = Date.now(), a = runs(); return bud.log.facts({ d: tr.distance(t), s: tr.elapsed(t), best: Math.max(0, ...a.map(r => r.d)), last: a.filter(r => !r.reps).at(-1) || null }).filter((k, i, l) => !bud.reps || k === 'plong' || k === 'pbase').concat(bud.reps ? ['pbase'] : []).slice(0, bud.reps ? 1 : 9); };
-const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : '#c5402a'; };
+const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : id === 'setup' && S.train === 'build' ? '#15578f' : '#c5402a'; };
 // 미리 듣기에서 골라 듣는 상황. 실제로는 몇 분 걸리는 일을 20초 남짓으로 줄여 들려준다. only: 그 방식에서만 생기는 일
 // [초, 앞뒤 m] 를 이어서 움직이고, say 의 [초, 말, 번호] 를 말한다. hard: 친구가 힘든 정도. lift: 따라잡는 동안 발소리가 또렷해진다
 const SCENES = {
