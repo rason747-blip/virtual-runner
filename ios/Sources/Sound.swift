@@ -60,8 +60,8 @@ final class Sound {
     /// 귀 울림 표를 고른다(1~5)
     func ears(_ k: Int32) -> Bool { guard let h = data("ears-\(k).bin") else { return false }; return fa_init(h.bytes, h.length) != 0 }
     func voice(_ v: String) -> Bool {
-        guard let a = data(v + ".mp3"), let b = data("lead-\(v).mp3"), let c = data("shout-\(v).mp3"), fa_load(Int32(FA_ONE), a.bytes, a.length) != 0, fa_load(Int32(FA_TWO), b.bytes, b.length) != 0, fa_load(Int32(FA_FAR), c.bytes, c.length) != 0 else { return false }
-        files = [files[0], a, b, c]; return true
+        guard let a = data(v + ".mp3"), let b = data("lead-\(v).mp3"), let c = data("shout-\(v).mp3"), let d = data(v == "f" ? "next-m.mp3" : "next-f.mp3"), fa_load(Int32(FA_ONE), a.bytes, a.length) != 0, fa_load(Int32(FA_TWO), b.bytes, b.length) != 0, fa_load(Int32(FA_FAR), c.bytes, c.length) != 0, fa_load(Int32(FA_NEXT), d.bytes, d.length) != 0 else { return false }
+        files = [files[0], a, b, c, d]; return true
     }
     /// 달리는 동안은 켜 두고, 끝나면 마지막 말까지 들려준 뒤 끈다
     func keep(_ alive: Bool) {

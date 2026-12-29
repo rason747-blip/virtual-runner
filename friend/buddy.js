@@ -208,11 +208,11 @@ const CHAT = /^(pass|caught|chase|tough|hill|again|stop|walk|up|easy|pull|wait|t
 // 달리는 중의 상황을 가린다: run 달리기, walk 걷기, stop 멈춤, lost 신호 끊김
 // 다음 사람. 봐주지 않는 친구가 멀어지면 다른 러너가 오른쪽 뒤에서 와서 앞지르고, 조금 앞에서 자기 속도로 달린다.
 // 이 사람도 봐주지 않는다. 놓치면 가 버리고, 한참 뒤에 그때의 내 속도에 맞는 다른 사람이 온다
-const NEXT = { far: 28, farFor: 15, soon: 120, from: 14, faster: .6, lead: 4.5, step: 1.015, lost: 15, drop: 9, near: 16, rest: 70, out: .8, still: .3, in: 2.5 };
+const NEXT = { far: 28, farFor: 15, soon: 120, from: 14, faster: .6, lead: 4.5, lost: 15, drop: 9, near: 16, rest: 70, hail: 5, out: .8, still: .3, in: 2.5 };
 class Next {
-  constructor() { this.on = this.body = false; this.level = 1; this.gap = 0; this.d = this.v = this.pace = this.far = this.rest = this.away = this.at = this.hush = this.met = 0; this.phase = ''; }
+  constructor() { this.on = this.body = false; this.level = 1; this.gap = 0; this.d = this.v = this.pace = this.far = this.rest = this.away = this.at = this.hush = this.met = this.call = this.sec = 0; this.phase = ''; }
   get effort() { return this.phase === 'come' ? .5 : .35; }
-  leave() { this.on = false; this.rest = NEXT.rest; this.far = 0; }
+  leave() { this.on = false; this.call = 0; this.rest = NEXT.rest; this.far = 0; }
   // friend: 친구까지의 거리, fv: 친구의 속도, avg: 요즘 내 속도, able: 새로 와도 되는 때, ok: 계속 있어도 되는 때
   step(dt, { mine, speed, avg, friend, fv, able, ok }) {
     const g = this.d - mine;
@@ -220,10 +220,10 @@ class Next {
       if (this.body) this.d += this.v * dt; // 소리가 잦아드는 동안에도 그대로 달린다
       this.rest = Math.max(0, this.rest - dt); const soon = avg > fv && (friend - NEXT.near) / (avg - fv) < NEXT.soon; // 곧 친구를 따라잡을 때는 오지 않는다
       this.far = able && friend > NEXT.far && !soon ? this.far + dt : 0;
-      if (this.far > NEXT.farFor && !this.rest && !this.body) { this.on = true; this.met++; this.phase = 'come'; this.at = this.away = 0; this.d = mine - NEXT.from; this.gap = -NEXT.from; this.v = avg; this.pace = avg * NEXT.step; }
+      if (this.far > NEXT.farFor && !this.rest && !this.body) { this.on = true; this.met++; this.phase = 'come'; this.at = this.away = 0; this.d = mine - NEXT.from; this.gap = -NEXT.from; this.v = avg; this.sec = Math.max(190, Math.min(630, Math.floor((1000 / avg + 3) / 10) * 10)); this.pace = 1000 / this.sec; this.said = false; } // 말로 알려 주므로 10초 단위의 페이스로 달린다. 나보다 3초 느리거나 7초까지 빠르다
     } else {
       this.at += dt; let to = this.pace;
-      if (this.phase === 'come') { to = Math.min(speed + NEXT.faster, this.pace * 1.3); if (g > NEXT.lead) this.phase = 'run'; else if (this.at > 75) this.leave(); }
+      if (this.phase === 'come') { to = Math.min(speed + NEXT.faster, this.pace * 1.3); if (g > -NEXT.hail && !this.said) { this.said = true; this.call = this.sec; } if (g > NEXT.lead) this.phase = 'run'; else if (this.at > 75) this.leave(); }
       this.v += (to - this.v) * (1 - Math.exp(-dt / 2)); this.d += this.v * dt;
       this.away = this.phase === 'run' && (g > NEXT.lost || g < -NEXT.drop) ? this.away + dt : 0; if (this.away > 6 || !ok || friend < NEXT.near) this.leave();
     }

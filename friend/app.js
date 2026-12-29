@@ -202,7 +202,7 @@ const SCENES = {
   pass: { t: '앞서가는 친구를 따라잡아 제칩니다. 바람이 귀를 스치고, 친구는 등 뒤에서 버팁니다. 끝에는 다시 추월당합니다.', fast: 3, at: [[0, 14], [10, 1], [12, .6], [13, -.6], [21, -5], [23, -5], [29, -.8], [31, .6], [35, 5]], hard: s => s > 22 && s < 32 ? .9 : .2, len: 37 },
   build: { t: '빌드업을 줄여서 들려줍니다. 말없이 발소리가 앞으로 나가고, 따라붙으면 다시 옆에서 들립니다.', at: [[0, .7], [4, .7], [8, 4], [12, .7], [15, .7], [19, 6], [24, .7]], hard: s => Math.min(.8, s / 28), len: 27 },
   reps: { t: '인터벌을 줄여서 들려줍니다. 친구가 치고 나가고, 쉴 때는 돌아와 옆에서 숨을 고릅니다.', at: [[0, .7], [3, .7], [8, 7], [13, 4], [16, 5], [19, .7], [28, .7], [33, 7]], hard: s => s > 3 && s < 16 || s > 28 ? 1 : s < 16 ? 0 : Math.max(0, .9 - (s - 16) / 10), say: [[1, 'repgo', 0], [16, 'represt', 0], [26, 'replast', 0]], len: 34 },
-  next: { only: 'hard', t: '친구를 놓쳤습니다. 다른 러너가 오른쪽 뒤에서 와서 나를 앞지릅니다. 그 사람을 따라가 보세요.', at: [[0, 34], [30, 52], [40, 56]], on: [2, 34], near: [[0, -14], [6, -14], [15, -1.4], [18, .6], [25, 5], [34, 6]], say: [[1, 'drift', 0], [28, 'dist', 0]], len: 40 },
+  next: { only: 'hard', t: '친구를 놓쳤습니다. 다른 러너가 오른쪽 뒤에서 와서 나를 앞지릅니다. 그 사람을 따라가 보세요.', at: [[0, 34], [30, 52], [40, 56]], on: [2, 34], near: [[0, -14], [6, -14], [15, -1.4], [18, .6], [25, 5], [34, 6]], say: [[1, 'drift', 0], [28, 'dist', 0]], hail: [12.4, 350], len: 40 },
   side: { t: '바로 옆에서 뜁니다. 숨소리와 옷 스치는 소리가 들립니다. 잘 맞춰 뛰면 말하지 않습니다.', at: [[0, .7], [6, 1.3], [12, -.3], [20, .7]] },
   back: { t: '조금씩 벌어집니다. 숨소리가 사라지고 발소리만 멀어집니다.', at: [[0, .7], [4, 1], [20, 20]] },
   far: { only: 'hard', t: '30 m를 넘으면 말을 걸고, 50 m가 되면 거리를 외쳐 알려 줍니다.', at: [[0, 24], [6, 36], [15, 50], [22, 58]], say: [[7, 'drift'], [15, 'dist', 0]] },
@@ -227,9 +227,11 @@ function playScene(k) {
 // 거리를 소리의 느낌으로 바꿔 넘긴다. old: 비교해 들을 때의 예전 소리
 let whose = false; // 가까이에서 들리는 사람이 친구가 아닌지
 function sense(dt, o, n) { if (n.body !== whose) { whose = n.body; feel = new Feel(); } const g = whose ? n.gap : gap; snd.level = n.level; snd.other = whose; snd.far = gap; feel.step(dt, g, o); const x = snd.old; snd.gap = x ? g : feel.at; snd.warm = x ? 0 : feel.warm; snd.calm = x ? 0 : feel.calm; snd.brush = x ? 0 : feel.pass; snd.hunt = x ? 0 : feel.hunt; snd.win = x ? 0 : feel.win; }
+const hail = sec => { const s = snd.hail(sec); $('say').textContent = `러너: ${s || pace(sec) + ' 페이스'}`; };
 function play(dt) {
   const c = scene; if (c.off) return; c.s += dt; gap = pathAt(c.at, c.s); const n = c.who; if (c.on) { n.on = c.s > c.on[0] && c.s < c.on[1]; n.gap = pathAt(c.near, c.s); n.phase = n.gap < 4 ? 'come' : 'run'; n.fade(dt); } sense(dt, { busy: !!c.hard, fast: c.fast || 1 }, n); if (c.lift) c.heard.lift = Math.max(0, (c.at[0][1] - gap) / 10); snd.heard = n.body ? Math.abs(n.gap) : c.heard.heard(gap); const to = n.body ? n.effort : c.hard?.(c.s) || 0; snd.effort += (to - snd.effort) * (1 - Math.exp(-dt / 2));
   const l = c.say?.[c.i]; if (l && c.s >= l[0]) { c.i++; $('say').textContent = snd.say(l[1], null, null, l[2]); }
+  if (c.hail && !c.hailed && c.s >= c.hail[0]) { c.hailed = true; n.sec = c.hail[1]; hail(n.sec); }
   if (c.s > c.len) { c.off = true; snd.run(false); }
 }
 const oldSound = on => { snd.old = on; $('oldB').textContent = on ? '지금은 예전 소리, 새 소리로 듣기' : '예전 소리와 비교하기'; };
@@ -266,6 +268,7 @@ function tick() {
     const k = bud.tick(el, dt, { mine, speed: tr.speed, live, beat, cadence: c, height: up ?? null, blind: !demo && !!watch.runBy?.cloud && watchRuns(t) && up == null }); gap = bud.gap; sense(dt, { run: bud.mode === 'run', busy: bud.effort > .45 || !!bud.duel.phase || bud.reps?.phase === 'go' || bud.reps?.phase === 'cue' }, bud.next); snd.heard = bud.next.body ? Math.abs(bud.next.gap) : bud.heard; if (bud.beat) { beats += bud.beat; beatN++; }
     snd.cad = bud.cad; snd.effort = bud.next.body ? bud.next.effort : bud.effort; snd.firm = bud.firm > 0;
     if (k) { $('say').textContent = snd.say(k.say, k.pace, k.then, k.pick); if (/^p[a-z]/.test(k.say) && PRAISE[k.say]) spoke = true; }
+    const n = bud.next; if (n.call && !k && !snd.talking) { hail(n.call); n.call = 0; bud.talker.last = el; bud.behind.hold(); } // 친구가 말하는 중이면 끝난 뒤에 말한다
   }
   if (bud.metres) $('wrap').hidden = true;
   const w = watchRuns(t) && !demo ? watch.more : null, more = w ? [['상승 m', w.u], ['파워 W', w.w], ['칼로리', w.k]].filter(x => x[1] != null).map(x => [x[0], Math.round(x[1])]) : [];
@@ -275,7 +278,7 @@ function tick() {
   const a = Math.abs(gap); $('where').textContent = a < 1.5 ? '바로 옆' : (gap > 0 ? '앞 ' : '뒤 ') + Math.round(a) + ' m';
   const R = bud.reps, togo = x => Math.max(0, Math.ceil((x - mine + R.from) / 10) * 10);
   const drill = !R || R.phase === 'end' ? '' : R.phase === 'warm' ? R.warm ? `몸풀기 ${togo(R.warm)} m 남음` : '곧 출발합니다' : R.phase === 'cue' ? '출발' : R.phase === 'go' ? `${R.i} / ${R.n}번, ${togo(R.dist)} m 남음` : R.phase === 'cool' ? `마무리 ${togo(R.cool)} m 남음` : `쉬기 ${R.pause ? `${Math.max(0, Math.ceil(R.pause - el + R.at))}초` : `${togo(R.rest)} m`}, ${R.left}번 남음`;
-  $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? handy ? '멈춤. 이어폰 버튼을 누르면 이어집니다' : '멈춤' : scene ? scene.off ? '끝났습니다. 한 번 더 누르면 다시 들려줍니다.' : scene.t : demo ? '상황을 골라 들을 수 있습니다'  : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : drill ? drill : bud.duel.racing ? bud.duel.phase === 'sprint' ? '결승선 승부' : `승부 ${Math.max(0, Math.ceil(DUEL.len - el + bud.duel.at))}초` : bud.metres && mine > bud.metres ? `보너스 ${((mine - bud.metres) / 1000).toFixed(2)} km` : bud.open && bud.metres ? `마무리까지 ${Math.ceil((bud.metres - mine) / 10) * 10} m` : bud.tired ? '편하게 달리는 중' : R ? '다 했습니다. 천천히 풀어 주세요.' : bud.mode === 'stop' ? '잠깐 멈춤' : bud.mode === 'walk' ? '같이 걷는 중' : !bud.past && fr.goal !== S.goal ? `지금 목표 ${pace(fr.goal)}` : nx.on ? nx.phase === 'come' ? '뒤에서 다른 러너가 옵니다' : `앞 러너와 ${Math.max(0, Math.round(nx.gap))} m` : '';
+  $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? handy ? '멈춤. 이어폰 버튼을 누르면 이어집니다' : '멈춤' : scene ? scene.off ? '끝났습니다. 한 번 더 누르면 다시 들려줍니다.' : scene.t : demo ? '상황을 골라 들을 수 있습니다'  : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : drill ? drill : bud.duel.racing ? bud.duel.phase === 'sprint' ? '결승선 승부' : `승부 ${Math.max(0, Math.ceil(DUEL.len - el + bud.duel.at))}초` : bud.metres && mine > bud.metres ? `보너스 ${((mine - bud.metres) / 1000).toFixed(2)} km` : bud.open && bud.metres ? `마무리까지 ${Math.ceil((bud.metres - mine) / 10) * 10} m` : bud.tired ? '편하게 달리는 중' : R ? '다 했습니다. 천천히 풀어 주세요.' : bud.mode === 'stop' ? '잠깐 멈춤' : bud.mode === 'walk' ? '같이 걷는 중' : !bud.past && fr.goal !== S.goal ? `지금 목표 ${pace(fr.goal)}` : nx.on ? nx.phase === 'come' ? '뒤에서 다른 러너가 옵니다' : `앞 러너 ${pace(nx.sec)} 페이스, ${Math.max(0, Math.round(nx.gap))} m 앞` : '';
 }
 setInterval(tick, 250);
 $('pause').onclick = () => { const t = Date.now(); if (auto) return; if (tr.since === null) { tr.start(t); snd.run(!scene?.off); $('pause').textContent = '일시정지'; } else { tr.pause(t); snd.run(false); $('pause').textContent = '계속 달리기'; } hum(); };

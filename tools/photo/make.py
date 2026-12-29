@@ -1,24 +1,26 @@
 # 달리기 화면의 바닥 사진을 만든다. 쓰는 법: python make.py <받은 사진이 있는 곳> <내보낼 곳>
 #   running_track.jpg, rubberized_track.jpg  Poly Haven (CC0)  https://polyhaven.com/a/running_track  https://polyhaven.com/a/rubberized_track
-#   sgrass.png  linolafett 의 잔디 사진(CC0). scikit-image v0.22.0 의 skimage/data/grass.png (흑백 512x512)
+#   grass_ground.jpg  Poly Haven (CC0)  https://polyhaven.com/a/grass_ground
 import sys,numpy as np
 from PIL import Image
 I,O=sys.argv[1]+'/',sys.argv[2]+'/'
 L=lambda n:np.asarray(Image.open(I+n).convert('RGB')).astype(float)
-def tile(x,w): # 가장자리를 겹쳐 이어 붙인 자리가 보이지 않게 한다
-    r=np.linspace(0,1,w);r=r*r*(3-2*r)
-    for ax in(0,1):
-        x=np.moveaxis(x,ax,0);n=len(x)-w;k=r.reshape(-1,*[1]*(x.ndim-1));m=x[:n].copy();m[:w]=x[:w]*np.sqrt(k)+x[n:]*np.sqrt(1-k)-(np.sqrt(k)+np.sqrt(1-k)-1)*x.mean((0,1));x=np.moveaxis(m,0,ax)
-    return x
 def blur(x,s):
     f=[np.fft.fftfreq(n) for n in x.shape[:2]];g=np.exp(-2*(np.pi*s)**2*(f[0][:,None]**2+f[1]**2));return np.fft.ifft2(np.fft.fft2(x,axes=(0,1))*g[...,None],axes=(0,1)).real
 def save(x,n,q=80): Image.fromarray(np.clip(x,0,255).astype('u1')).save(O+n,quality=q,optimize=True,progressive=True)
-# 잔디: 원본이 흑백이라 잔디의 초록을 입힌다
-g=L('sgrass.png');g=g-blur(g,60)*.8;g=tile(g,64)[...,0];a,b=np.percentile(g,(1,99));g=np.clip((g-a)/(b-a),0,1)
-C=np.array([[12,28,14],[24,56,26],[38,82,34],[58,106,44],[92,140,64],[150,184,108]]);save(np.stack([np.interp(g,np.linspace(0,1,6),C[:,i]) for i in range(3)],-1),'grass.jpg')
-# 트랙: 고무 알갱이는 그대로 두고 앱의 붉은색으로 맞춘다
-t=L('rubberized_track.jpg')[:640,:640];t=t-blur(t,80)*.7;t=tile(t,64);d=(t-t.mean((0,1)))@[.3,.59,.11];save(np.array([190,62,42])*(1+np.clip(d/d.std()*.085,-.4,.4))[...,None],'track.jpg')
-# 흰 선: 실제 트랙에 칠해진 선
-r=L('running_track.jpg');y=int(r[400:640].mean((1,2)).argmax())+400;s=r[y-13:y+13].transpose(1,0,2).mean(2)
-base=np.median(np.r_[s[:,:2].ravel(),s[:,-2:].ravel()]);al=np.clip((s-base-14)/(np.percentile(s,92)-base-14),0,1);w=np.zeros((*s.shape,4));w[...,:3]=np.array([255,247,238])*(.9+.1*al[...,None]);w[...,3]=al*255
-Image.fromarray(w.astype('u1'),'RGBA').resize((13,512),Image.LANCZOS).save(O+'line.png',optimize=True);print(y,al.mean(0).round(2))
+lum=lambda x:x@[.3,.59,.11]
+norm=lambda x:x/np.abs(x).std()
+# 위에서 내려다본 운동장의 비율에 맞춘다. 레인 하나(1.22 m)가 화면에서 약 94 px 이므로 잔디 잎은 점처럼 촘촘해야 한다
+# 잔디: 짧게 깎은 실제 잔디밭. 누렇게 마른 얼룩은 펴고 푸른 잔디의 색을 입힌다
+g=lum(L('grass_ground.jpg'))[...,None];g=g-blur(g,7);g=np.clip(g[...,0]/g.std(),-1.7,2.4)
+m=lum(L('grass_ground.jpg'))[...,None];m=(blur(m,30)-blur(m,160))[...,0];m=np.clip(m/m.std(),-2,2) # 은은한 얼룩은 조금만 남긴다
+x=np.clip(.46+.15*g+.02*np.maximum(m,-.5),0,1);C=np.array([[16,36,14],[32,62,24],[50,90,34],[70,116,46],[98,146,64],[136,176,92]])
+save(np.asarray(Image.fromarray(np.stack([np.interp(x,np.linspace(0,1,6),C[:,i]) for i in range(3)],-1).astype('u1')).resize((640,640),Image.LANCZOS)).astype(float),'grass.jpg',82)
+# 트랙: 고무 알갱이가 박힌 실제 우레탄 바닥. 알갱이는 잘고 또렷하게, 넓은 얼룩은 옅게
+t=lum(L('rubberized_track.jpg'))[...,None];d=(t-blur(t,3))[...,0];w=(blur(t,24)-blur(t,200))[...,0];k=np.clip(d/d.std(),-3,3);k=np.where(k<0,k*1.25,k*.8)
+save(np.array([184,66,45])*(1+.095*k+.018*np.clip(w/w.std(),-2,2))[...,None],'track.jpg',82)
+# 흰 선: 반듯한 가장자리, 칠은 실제 트랙 선의 결
+r=L('running_track.jpg');y=int(r[400:640].mean((1,2)).argmax())+400;p=lum(r[y-4:y+4]).T;p=(p-p.mean())/p.std()
+W=10;q=np.asarray(Image.fromarray(np.clip(128+p*24,0,255).astype('u1')).resize((W,512),Image.LANCZOS)).astype(float)/128-1
+w=np.zeros((512,W+2,3+1));w[...,:3]=np.array([248,243,234]);w[:,1:-1,:3]*=(1+.05*np.clip(q,-1.5,1))[...,None];w[...,3]=255;w[:,[0,-1],3]=110
+Image.fromarray(np.clip(w,0,255).astype('u1'),'RGBA').save(O+'line.png',optimize=True)
