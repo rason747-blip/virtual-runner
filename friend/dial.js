@@ -10,10 +10,17 @@
     cad: { from: 150, step: 1, n: 61, big: 10, name: v => v, read: () => +$('cad').textContent, less: '[data-c="-1"]', more: '[data-c="1"]' },
     max: { from: 140, step: 5, n: 17, big: 4, name: v => v, read: () => +$('max').textContent, less: '[data-b="-5"]', more: '[data-b="5"]' }
   };
-  // 눈금을 지날 때마다 톡. 앱에서는 아이폰 진동, 안드로이드 웹에서는 진동, 아이폰 웹은 진동을 막아 두어 점만 튄다
+  // 숫자나 메뉴가 바뀔 때마다 톡. 앱에서는 아이폰 진동, 안드로이드 웹에서는 진동.
+  // 아이폰 웹은 진동을 막아 두었지만 켜고 끄는 스위치에는 진동이 붙어 있어, 보이지 않는 스위치를 대신 누른다. 안 되는 기종에서는 화면만 튄다
   const app = window.webkit?.messageHandlers?.n, calm = matchMedia('(prefers-reduced-motion:reduce)');
+  let sw = null; const flip = () => {
+    if (!sw) { sw = document.createElement('label'); sw.setAttribute('aria-hidden', 'true'); sw.style.display = 'none'; const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); sw.append(i); for (const t of ['click', 'input', 'change']) sw.addEventListener(t, e => e.stopPropagation()); document.head.append(sw); }
+    sw.click();
+  };
+  const buzz = n => { if (app) app.postMessage(['tap', n]); else if (navigator.vibrate) navigator.vibrate([10, 16, 24][n]); else if ('switch' in HTMLInputElement.prototype) flip(); };
+  const pop = (e, pseudoElement, by) => { if (!calm.matches) e.animate?.([{ transform: `scale(${by})` }, { transform: 'scale(1)' }], { duration: 170, easing: 'ease-out', ...pseudoElement && { pseudoElement } }); };
   const tap = (d, i) => {
-    const kind = i === 0 || i === d.k.n - 1 ? 2 : (i - (d.k.off || 0)) % d.k.big === 0 ? 1 : 0; if (app) app.postMessage(['tap', kind]); else navigator.vibrate?.([6, 12, 20][kind]);
+    const kind = i === 0 || i === d.k.n - 1 ? 2 : (i - (d.k.off || 0)) % d.k.big === 0 ? 1 : 0; buzz(kind);
     if (!calm.matches) d.e.animate?.([{ transform: `scale(${[1.25, 1.55, 1.7][kind]})` }, { transform: 'scale(1)' }], { duration: 140, easing: 'ease-out', pseudoElement: '::before' });
   };
   const all = [...document.querySelectorAll('.dial')].map(e => {
@@ -49,13 +56,18 @@
     if (!g) return; const up = (g.y - e.clientY) / g.px; let to;
     if (g.kind === 'bend') { const f = Math.max(.25, Math.min(.71, .5 ** (2 ** (g.from / 5)) + up / (g.slow - g.goal))); to = Math.max(-5, Math.min(5, Math.round(5 * Math.log2(Math.log(f) / Math.log(.5))))); if (to === g.at) return; press(`[data-e="${to > g.at ? 1 : -1}"]`, Math.abs(to - g.at)); }
     else { to = g.from - Math.round(Math.max(-30, Math.min(30, up)) / 5) * 5; to = Math.max(180, Math.min(600, g.kind === 'slow' ? Math.max(g.goal, to) : Math.min(g.slow, to))); const n = Math.round((to - g.at) / 5); if (!n) return; to = g.at + n * 5; press(`[data-${g.kind === 'slow' ? 'l' : 'g'}="${n > 0 ? 5 : -5}"]`, Math.abs(n)); }
-    g.at = to; const k = g.kind === 'bend' && !to ? 1 : 0; if (app) app.postMessage(['tap', k]); else navigator.vibrate?.(k ? 12 : 6);
+    g.at = to; buzz(g.kind === 'bend' && !to ? 1 : 0);
   });
   for (const t of ['pointerup', 'pointercancel']) graph.addEventListener(t, () => { g = null; });
+  // 메뉴를 고르거나 느리게·빠르게를 누를 때도 톡. 줄자가 대신 누르는 것(isTrusted 아님)은 이미 울렸으므로 뺀다
+  document.addEventListener('click', e => {
+    const b = e.isTrusted && e.target.closest?.('#setup .seg button,#setup .ends button'); if (!b || b.disabled) return; const seg = b.closest('.seg');
+    if (!seg) { buzz(0); pop(b, '', .92); return; } if (b.getAttribute('aria-pressed') === 'true') return; buzz(1); pop(b, '', .9); pop(seg, '::after', 1.5);
+  }, true);
   // 숫자를 두 번 누르면 그 자리에서 직접 넣는다
   let was = null, when = 0; const twice = e => { const t = Date.now(), y = was === e && t - when < 420; was = y ? null : e; when = t; return y; };
   const open = (out, i) => {
-    i.value = out.textContent.replace(/"/g, ''); i.className = out.className; out.hidden = true; i.hidden = false; i.focus(); i.select();
+    i.value = out.textContent.replace(/"/g, ''); i.className = out.className; buzz(1); out.hidden = true; i.hidden = false; i.focus(); i.select();
     i.onblur = () => { i.hidden = true; out.hidden = false; };
   };
   for (const i of document.querySelectorAll('input[data-set]')) {
