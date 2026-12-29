@@ -1,8 +1,8 @@
 # 빌드업 화면의 푸른 트랙을 그린다. 실제 우레탄 바닥과 잔디 사진(CC0)을 바닥에 깔고, 휘어지는 레인을 원근에 맞춰 얹는다
-# 쓰는 법: python curve.py <받은 사진이 있는 곳> <내보낼 곳>
+# 쓰는 법: python curve.py <받은 사진이 있는 곳> <내보낼 곳> [gold]   gold 를 붙이면 인터벌 화면의 황금색 직선 트랙
 import sys,numpy as np
 from PIL import Image
-I,O=sys.argv[1]+'/',sys.argv[2]+'/'
+I,O=sys.argv[1]+'/',sys.argv[2]+'/';GOLD='gold' in sys.argv[3:]
 def blur(x,s):
     f=[np.fft.fftfreq(n) for n in x.shape];return np.fft.ifft2(np.fft.fft2(x)*np.exp(-2*(np.pi*s)**2*(f[0][:,None]**2+f[1]**2))).real
 lum=lambda n:np.asarray(Image.open(I+n).convert('RGB')).astype(float)@[.3,.59,.11]
@@ -22,6 +22,7 @@ def look(M,u,v,foot): # 멀수록 뭉개진 그림에서 가져와 자글거리�
                 o[m]+=(T[j%n,i%n]*(1-p)*(1-r)+T[j%n,(i+1)%n]*p*(1-r)+T[(j+1)%n,i%n]*(1-p)*r+T[(j+1)%n,(i+1)%n]*p*r)*f[m]
     return o
 W,H,S=1000,2100,2;HI,F,TOP,END=5.2,None,7.5,54 # 눈높이(m), 맨 위와 맨 아래의 내려다보는 각도
+if GOLD:H,HI,TOP,END=1700,4.6,2.6,50
 F=H/2/np.tan(np.radians((END-TOP)/2));P=np.radians((END+TOP)/2)
 y,x=np.mgrid[0:H*S,0:W*S]/S+.25;a=(x-W/2)/F;b=(y-H/2)/F
 dy=-np.sin(P)-b*np.cos(P);dz=np.cos(P)-b*np.sin(P);k=HI/-dy;X,Z=a*k,dz*k;px=k/F # 바닥 위의 자리(m)와 한 점의 크기
@@ -31,32 +32,39 @@ def cloud(n,sx,sy): # 이어 붙여도 표가 나지 않는 불규칙한 얼룩.
     f=[np.fft.fftfreq(n) for _ in'ab'];a=np.fft.ifft2(np.fft.fft2(rng.normal(size=(n,n)))*np.exp(-2*np.pi**2*((f[0][:,None]*sy)**2+(f[1]*sx)**2))).real;return a/a.std()
 tile=2.6;uv=(X/tile,Z/tile,px*1024/tile);G1,G2,G3=[look(mips(cloud(1024,k,k)),uv[0]+o,uv[1]+o*.7,uv[2]) for k,o in((1.3,0),(1.5,.37),(2.6,.61))] # 알갱이마다 다른 색과 밝기
 B=look(mips(bump),*uv);n=(r-R0)/1.22;arc=np.radians(th)*r
+if GOLD:n=X/1.22+40;arc,r=Z,X # 곧은 레인. 가운데 선이 화면 한가운데로 뻗는다
 far=lambda c,u,v,m:look(mips(c),u/m,v/m,px*c.shape[0]/m)
 wide=far(cloud(512,34,34),X,Z,17.3)+.7*far(cloud(512,11,11),Z,X,9.1);run=far(cloud(512,60,3.2),arc,r,13.7) # 넓은 색 차이, 뛰는 방향으로 난 자국
-lane=np.array([.2,-.5,.4,-.1,.6,-.4,.1,.5,0,0])[np.clip(n,0,9).astype(int)];mid=np.exp(-((n%1-.5)/.2)**2)*(n<8) # 레인마다 조금씩 다르고, 가운데가 발길에 바랬다
+lane=np.array([.2,-.5,.4,-.1,.6,-.4,.1,.5,0,0])[(n%8).astype(int) if GOLD else np.clip(n,0,9).astype(int)];mid=np.exp(-((n%1-.5)/.2)**2)*(GOLD|(n<8)) # 레인마다 조금씩 다르고, 가운데가 발길에 바랬다
 sun=(x/W-.5)*.5-(y/H-.42)*.55 # 오른쪽 위에서 드는 빛
-tone=1+.022*wide+.016*run+.022*lane+.26*sun+.15*B+.10*G1
+if GOLD:sun,wide,run=sun*.45,wide*.38,run*.45
+tone=1+.022*wide+.016*run+.022*lane+.26*sun+(.085*B+.06*G1 if GOLD else .15*B+.10*G1)
 hue=.5+.17*G2+.04*wide+.09*mid+.035*run+.25*sun
-C3=np.array([[14,80,146],[22,112,172],[50,146,194]]);col=np.stack([np.interp(hue,[0,.5,1],C3[:,k]) for k in range(3)],-1)*tone[...,None]
-pale=np.clip((G3-1.25)*1.3,0,1)[...,None]*.42;col=col*(1-pale)+np.array([118,182,212])*pale # 드문드문 바랜 알갱이
-dark=np.clip((-G3-1.35)*1.3,0,1)[...,None]*.40;col=col*(1-dark)+np.array([8,44,84])*dark
-LW=.075;rough=.0022*G1+.0022*G3 # 칠의 가장자리는 알갱이를 따라 우툴두툴하다
+C3=np.array([[192,130,54],[211,149,68],[226,170,98]] if GOLD else [[14,80,146],[22,112,172],[50,146,194]]);col=np.stack([np.interp(hue,[0,.5,1],C3[:,k]) for k in range(3)],-1)*tone[...,None]
+pale=np.clip((G3-1.25)*1.3,0,1)[...,None]*.42;col=col*(1-pale)+np.array([246,210,146] if GOLD else [118,182,212])*pale # 드문드문 바랜 알갱이
+dark=np.clip((-G3-1.35)*1.3,0,1)[...,None]*.40;col=col*(1-dark)+np.array([146,88,24] if GOLD else [8,44,84])*dark
+START,FAR,BEND=9.2,50,30;LW=.075;rough=.0022*G1+.0022*G3 # 칠의 가장자리는 알갱이를 따라 우툴두툴하다
 near=np.abs(n-np.round(n))*1.22;cov=lambda d,half:np.clip((half-d+rough)/px+.5,0,1)
-line=cov(near,LW/2)*(r>R0-.1)*(n<8.1) # 레인은 여덟 개
-for j,d in enumerate([212,206,199,193,226,232,219,186]): # 레인마다 어긋난 출발선
-    line=np.maximum(line,cov(np.abs(np.radians(th-d))*r,LW/2)*(n>j)*(n<j+1))
-line=np.maximum(line,np.where(r<R0-.05,1.,cov(np.abs(r-R0+.05),.09)))
+if GOLD:
+    line=np.maximum(cov(near,LW/2)*(np.abs(n-40)<4.1),cov(np.abs(Z-START),LW/2))
+    for k in range(5):d=np.abs(np.hypot(X-BEND,Z-FAR)-BEND+1.22*k);line=np.maximum(line,cov(d,LW/2)*(Z<FAR)*(X>0)*(Z>START+3)) # 저 멀리 오른쪽으로 갈라지는 곡선 주로
+else:
+  line=cov(near,LW/2)*(r>R0-.1)*(n<8.1) # 레인은 여덟 개
+  for j,d in enumerate([212,206,199,193,226,232,219,186]): # 레인마다 어긋난 출발선
+      line=np.maximum(line,cov(np.abs(np.radians(th-d))*r,LW/2)*(n>j)*(n<j+1))
+  line=np.maximum(line,np.where(r<R0-.05,1.,cov(np.abs(r-R0+.05),.09)))
 wear=far(cloud(512,14,14),X,Z,6.7)+.8*far(cloud(512,24,5),arc,r,5.3) # 많이 밟힌 곳일수록 칠이 벗겨졌다
 left=np.clip(.98-.13*np.clip(wear,-1,3)+.20*np.minimum(B,.6)+.17*G2-.24*np.clip(-G3-.6,0,1.4),.10,1) # 알갱이 틈으로 바닥이 비친다
 white=np.array([232,236,234])*(1-.035*np.clip(wear,-1,2)+.05*G1)[...,None]
-v=(.76*line*left)[...,None];col=col*(1-v)+white*v # 글자가 위에 놓이므로 선은 한 톤 낮춘다
+v=((.90 if GOLD else .76)*line*left)[...,None];col=col*(1-v)+white*v # 글자가 위에 놓이므로 선은 한 톤 낮춘다
 # 잔디: 풀 다발마다 색이 다르고, 넓게는 볕에 바랜 곳과 짙은 곳이 섞인다. 깎은 자국은 아주 희미하게만
 T1=look(mips(turf),X/2.6,Z/2.6,px*600/2.6);T2=look(mips(cloud(1024,1.2,1.2)),Z/3.1+.4,X/3.1,px*700/3.1);tuft=far(cloud(512,2.2,2.2),X,Z,3.7);patch=far(cloud(512,30,30),X,Z,15.1)+.6*far(cloud(512,10,10),Z,X,8.3)
 mow=np.tanh(1.6*np.sin((X+Z)*1.6+.5*patch))
 q=np.clip(.47+.15*T1+.10*T2+.040*tuft+.040*patch+.020*mow+.10*sun,0,1);G=np.array([[26,62,18],[52,104,28],[86,148,40],[126,184,60],[168,210,96]])
 gr=np.stack([np.interp(q,np.linspace(0,1,5),G[:,i]) for i in range(3)],-1)
 dry=np.clip(.09*patch+.07*tuft+.09*T2-.07,0,.30)[...,None];gr=gr*(1-dry)+np.array([170,172,88])*(.75+.5*q)[...,None]*dry # 볕에 마른 풀
-m=np.clip((R0-.13-r+.012*tuft+.014*T2)/np.maximum(px,.012)+.5,0,1)[...,None];sh=np.exp(-np.maximum(R0-.13-r,0)/.10)[...,None]*.22;col=col*(1-m)+gr*(1-sh)*m # 풀이 테두리를 들쭉날쭉 덮는다
+m=0 if GOLD else np.clip((R0-.13-r+.012*tuft+.014*T2)/np.maximum(px,.012)+.5,0,1)[...,None]
+sh=0 if GOLD else np.exp(-np.maximum(R0-.13-r,0)/.10)[...,None]*.22;col=col*(1-m)+gr*(1-sh)*m # 풀이 테두리를 들쭉날쭉 덮는다
 col=255*(1-(1-np.clip(col*np.array([1.055,1.05,1.03]),0,255)/255)**1.07)+np.array([5,4,0])*np.clip(.5+sun,0,1)[...,None] # 화창한 여름 볕
 col=col.reshape(H,S,W,S,3).mean((1,3))
-Image.fromarray(np.clip(col,0,255).astype('u1')).save(O+'blue.jpg',quality=74,optimize=True,progressive=True)
+Image.fromarray(np.clip(col,0,255).astype('u1')).save(O+('gold.jpg' if GOLD else 'blue.jpg'),quality=74,optimize=True,progressive=True)
