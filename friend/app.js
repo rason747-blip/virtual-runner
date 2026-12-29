@@ -49,13 +49,16 @@ function buildSay() {
 // 페이스 그래프. 위로 갈수록 빠르다. 창이 열려 있는 동안에는 세로 눈금을 그대로 두어 끄는 만큼만 움직인다
 let view = null, kept = null;
 function draw(small) {
-  const b = climb(), M = S.len * 1000, { list, len } = buildPlan(S.goal, b, M), n = list.length, [hi, lo] = small ? [b.slow, S.goal] : view, W = small ? 340 : 390, L = small ? 0 : 22, H = small ? 46 : 214, top = small ? 3 : 40, low = small ? 40 : 176;
-  const X = m => +(L + (W - 2 * L) * m / M).toFixed(1), Y = p => +(low - (low - top) * (hi - p) / Math.max(1, hi - lo)).toFixed(1), end = i => i < n ? i * len : M, mid = i => (X(end(i)) + X(end(i + 1))) / 2;
-  let d = `M${X(0)} ${Y(list[0])}`; list.forEach((p, i) => { d += `${i ? `V${Y(p)}` : ''}H${X(end(i + 1))}`; }); const area = `<path d="${d}V${H}H${X(0)}Z" fill="${small ? 'rgba(0,0,0,.22)' : 'rgba(197,64,42,.55)'}"/><path d="${d}" fill="none" stroke="#ffd24a" stroke-width="${small ? 2.5 : 3}"/>`;
+  const b = climb(), M = S.len * 1000, { list, len } = buildPlan(S.goal, b, M), n = list.length, [hi, lo] = small ? [b.slow, S.goal] : view, W = small ? 340 : 390, L = small ? 0 : 22, R = small ? 6 : 30, H = small ? 52 : 214, top = small ? 8 : 48, low = small ? 42 : 172;
+  const X = m => +(L + (W - L - R) * m / M).toFixed(1), Y = p => +(low - (low - top) * (hi - p) / Math.max(1, hi - lo)).toFixed(1), end = i => i < n ? i * len : M, mid = i => (X(end(i)) + X(end(i + 1))) / 2;
+  // 앞면과 윗면이 있는 계단으로 그린다
+  const id = small ? 'gs' : 'gl', dx = small ? 5 : 11, dy = small ? 5 : 8, base = small ? H : H - 26, q = (a, f) => `<polygon points="${a.map(v => v.map(n => +n.toFixed(1)).join()).join(' ')}" fill="${f}"/>`;
+  const area = `<defs><linearGradient id="${id}" x1="0" y1="${top}" x2="0" y2="${base}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#cf5a42"/><stop offset="1" stop-color="#4e150e"/></linearGradient><linearGradient id="${id}t" x1="0" x2="1"><stop offset="0" stop-color="#d6b878"/><stop offset="1" stop-color="#f7e8c4"/></linearGradient><radialGradient id="${id}b" cx=".34" cy=".28" r=".8"><stop offset="0" stop-color="#fffaf0"/><stop offset=".45" stop-color="#e8cf98"/><stop offset="1" stop-color="#7a5f2e"/></radialGradient></defs>`
+    + list.map((p, i) => { const a = X(end(i)), z = X(end(i + 1)), y = Y(p); return q([[a, y], [z, y], [z + dx, y - dy], [a + dx, y - dy]], `url(#${id}t)`) + (i === n - 1 ? q([[z, y], [z + dx, y - dy], [z + dx, base - dy], [z, base]], '#3b0f0a') : '') + `<rect x="${a}" y="${y}" width="${(z - a).toFixed(1)}" height="${(base - y).toFixed(1)}" fill="url(#${id})"/><rect x="${a}" y="${y}" width="1" height="${(base - y).toFixed(1)}" fill="rgba(255,214,186,.35)"/>`; }).join('');
   if (small) return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${area}</svg>`;
   const at = [mid(0), (mid(0) + mid(n - 1)) / 2, mid(n - 1)], mP = buildAt(S.goal, b, .5), dots = [[at[0], b.slow], ...(n > 2 && b.slow > S.goal ? [[at[1], mP]] : []), [at[2], S.goal]];
-  const names = list.map((p, i) => n < 7 || i === 0 || i === n - 1 ? `<text x="${mid(i)}" y="${Y(p) - 17}" text-anchor="middle">${pace(p)}</text>` : '').join(''), marks = [...Array(n + 1).keys()].filter(i => n < 11 || i === 0 || i === n).map(i => `<text class="x" x="${X(end(i))}" y="${H - 8}" text-anchor="middle">${+(end(i) / 1000).toFixed(1)}</text>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H + 4}" data-px="${((low - top) / (hi - lo)).toFixed(4)}" data-n="${n}" data-slow="${b.slow}" data-goal="${S.goal}" data-bend="${S.bend}" role="img" aria-label="${pace(b.slow)}에서 ${pace(S.goal)}까지">${area.replaceAll(`V${H}`, `V${H - 26}`)}${names}${marks}${dots.map(([x, p]) => `<circle cx="${x}" cy="${Y(p)}" r="9" fill="#ffd24a" stroke="#14110e" stroke-width="3"/>`).join('')}</svg>`;
+  const names = list.map((p, i) => n < 7 || i === 0 || i === n - 1 ? `<text x="${mid(i)}" y="${Y(p) - 22}" text-anchor="middle">${pace(p)}</text>` : '').join(''), marks = [...Array(n + 1).keys()].filter(i => n < 11 || i === 0 || i === n).map(i => `<text class="x" x="${X(end(i))}" y="${H - 8}" text-anchor="middle">${+(end(i) / 1000).toFixed(1)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H + 4}" data-px="${((low - top) / (hi - lo)).toFixed(4)}" data-n="${n}" data-slow="${b.slow}" data-goal="${S.goal}" data-bend="${S.bend}" role="img" aria-label="${pace(b.slow)}에서 ${pace(S.goal)}까지">${area}${names}${marks}${dots.map(([x, p]) => `<ellipse cx="${x + 2}" cy="${Y(p) + 10}" rx="11" ry="4" fill="rgba(0,0,0,.4)"/><circle cx="${x}" cy="${Y(p)}" r="11" fill="url(#glb)" stroke="rgba(0,0,0,.45)"/>`).join('')}</svg>`;
 }
 const sheet = on => { $('sheet').hidden = !on; view = null; if (on) kept = [S.slow, S.goal, S.bend]; ui(); };
 $('planB').onclick = () => sheet(true); $('sheetX').onclick = $('sheetOk').onclick = () => sheet(false); $('undo').onclick = () => { [S.slow, S.goal, S.bend] = kept; view = null; ui(); };
@@ -194,7 +197,7 @@ function plan(isDemo) {
   return { ...o, past: past && new Past(past), who: S.with === 'rv' ? 'rv' : 'me', back, night, intro, duel: { on: on && S.train === 'pace', final: on, edge: y.edge }, praise: () => facts()[0] };
 }
 const facts = () => { const t = Date.now(), a = runs(); return bud.log.facts({ d: tr.distance(t), s: tr.elapsed(t), best: Math.max(0, ...a.map(r => r.d)), last: a.filter(r => !r.reps).at(-1) || null }).filter((k, i, l) => !bud.reps || k === 'plong' || k === 'pbase').concat(bud.reps ? ['pbase'] : []).slice(0, bud.reps ? 1 : 9); };
-const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : '#c5402a'; };
+const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#171312' : '#b8432f'; };
 // 미리 듣기에서 골라 듣는 상황. 실제로는 몇 분 걸리는 일을 20초 남짓으로 줄여 들려준다. only: 그 방식에서만 생기는 일
 // [초, 앞뒤 m] 를 이어서 움직이고, say 의 [초, 말, 번호] 를 말한다. hard: 친구가 힘든 정도. lift: 따라잡는 동안 발소리가 또렷해진다
 const SCENES = {
