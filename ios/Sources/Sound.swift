@@ -1,9 +1,12 @@
 import AVFoundation
+import MediaPlayer
 
-/// 소리 엔진(engine.c)을 아이폰 스피커와 이어폰으로 내보낸다. 음악 앱과 함께 들을 수 있다
+/// 소리 엔진(engine.c)을 아이폰 스피커와 이어폰으로 내보낸다. 음악 앱과 함께 들을 수 있고, 음악이 없으면 이어폰 버튼을 받는다
 final class Sound {
     private var engine = AVAudioEngine(), node: AVAudioSourceNode?, files: [NSData] = [], loaded = false, wanted = false, idle = Date(), tried = Date.distantPast
     private let top = UnsafeMutablePointer<Float>.allocate(capacity: 1)
+    private var knob = 0, taught = false // knob 이어폰 버튼: 0 안 씀, 1 달리는 중, 2 멈춤
+    var pressed: () -> Void = {}
     var state: String { engine.isRunning ? "켜짐" : "꺼짐" }
     func peak() -> Float { let v = top.pointee; top.pointee = 0; return v }
 
@@ -26,7 +29,7 @@ final class Sound {
     private func run() -> Bool {
         if engine.isRunning { return true }
         do {
-            let s = AVAudioSession.sharedInstance(); try s.setCategory(.playback, mode: .default, options: [.mixWithOthers]); try s.setActive(true)
+            try session()
             if node == nil {
                 let f = AVAudioFormat(standardFormatWithSampleRate: Double(FA_RATE), channels: 2)!, top = self.top
                 let n = AVAudioSourceNode(format: f) { _, _, frames, list in
@@ -37,6 +40,21 @@ final class Sound {
             }
             engine.prepare(); try engine.start(); return true
         } catch { Log.put("소리 오류 \(error.localizedDescription)"); return false }
+    }
+    /// 이어폰 버튼은 소리를 혼자 쓰는 앱에만 온다. 다른 음악이 나오고 있으면 함께 듣는 쪽을 고른다
+    private func session() throws {
+        let s = AVAudioSession.sharedInstance()
+        if knob > 0, !s.isOtherAudioPlaying {
+            do { try s.setCategory(.playback, mode: .default, options: []); try s.setActive(true); return } catch { Log.put("버튼 없이 이어감 \(error.localizedDescription)") }
+        }
+        try s.setCategory(.playback, mode: .default, options: [.mixWithOthers]); try s.setActive(true)
+    }
+    func remote(_ k: Int) {
+        let was = knob; knob = k; let c = MPRemoteCommandCenter.shared(), all: [MPRemoteCommand] = [c.togglePlayPauseCommand, c.playCommand, c.pauseCommand]
+        if !taught { taught = true; for x in all { x.addTarget { [weak self] _ in DispatchQueue.main.async { self?.pressed() }; return .success } } }
+        for x in all { x.isEnabled = k > 0 }
+        if (was > 0) != (k > 0), engine.isRunning { do { try session() } catch { Log.put("소리 오류 \(error.localizedDescription)") } }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = k == 0 ? nil : [MPMediaItemPropertyTitle: "같이 뛰는 친구", MPNowPlayingInfoPropertyIsLiveStream: true, MPNowPlayingInfoPropertyPlaybackRate: k == 1 ? 1.0 : 0.0]
     }
     private func revive() { if wanted { tried = Date(); _ = run() } }
     /// 귀 울림 표를 고른다(1~5)

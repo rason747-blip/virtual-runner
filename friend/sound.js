@@ -101,6 +101,7 @@ class FriendSound {
   say(k, pace, then, pick) { // pick: 고르지 않고 정해진 문장을 읽는다
     // 읽은 문장을 돌려준다. pace(초)나 then([[이름, 번호]…])을 주면 이어서 말한다
     const L = this.map?.lines[k]; if (!this.ready || !L) return ''; if (!this.bags[k]?.length) this.bags[k] = L.map((x, i) => i).filter(i => (this.goal === 330 || !L[i].includes('오분 삼십초')) && !(this.strict && /기다려 줄게|뛸게|늦출게|어디 안 가|여기 있어/.test(L[i]))).sort(() => Math.random() - .5);
+    if (!this.bags[k].length) this.bags[k] = L.map((x, i) => i); // 모두 걸러지면 있는 말을 그대로 쓴다(밤길 안내)
     this.hush(); const i = pick ?? this.bags[k].pop(), t = this.ac.currentTime; this.duck.gain.setTargetAtTime(.6, t, .12);
     const list = [[k, i], ...(pace ? [['pace', Math.round((pace - 190) / 10)]] : []), ...(then || [])].filter(([a, b]) => this.map[this.voice][a]?.[b]); let at = t + .05;
     const far = Math.abs(this.gap) > 25 && this.buf[this.voice + '3'] !== undefined, loud = (a, b) => far && this.shout?.[this.voice][a]?.[b]; // 멀면 외친다

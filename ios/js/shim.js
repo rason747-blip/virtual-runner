@@ -43,14 +43,15 @@ var window = globalThis, APP = {}; // APP: 앱이 부르는 함수들
   const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'; // 기록 링크에 쓴다
   window.btoa = s => { let o = ''; for (let i = 0; i < s.length; i += 3) { const n = s.charCodeAt(i) << 16 | (s.charCodeAt(i + 1) || 0) << 8 | (s.charCodeAt(i + 2) || 0); o += A64[n >> 18] + A64[n >> 12 & 63] + (i + 1 < s.length ? A64[n >> 6 & 63] : '=') + (i + 2 < s.length ? A64[n & 63] : '='); } return o; };
   window.atob = s => { let o = '', b = 0, n = 0; for (const c of s.replace(/=+$/, '')) { const v = A64.indexOf(c); if (v < 0) throw Error('atob'); b = b << 6 | v; n += 6; if (n >= 8) { n -= 8; o += String.fromCharCode(b >> n & 255); b &= (1 << n) - 1; } } return o; };
-  let pos = null, share = null;
+  let pos = null, share = null, knob = 0; const keyOn = {}; // knob 이어폰 버튼: 0 안 씀, 1 달리는 중, 2 멈춤
+  window.Audio = class { play() { return Promise.resolve(); } pause() { } };
   window.navigator = {
-    userAgent: 'friend-app', geolocation: { watchPosition(ok, no) { pos = { ok, no }; N.gps(true); return 1; }, clearWatch() { pos = null; N.gps(false); } },
+    userAgent: 'friend-app', mediaSession: { playbackState: 'none', setActionHandler(k, f) { keyOn[k] = f; } }, geolocation: { watchPosition(ok, no) { pos = { ok, no }; N.gps(true); return 1; }, clearWatch() { pos = null; N.gps(false); } },
     share: o => new Promise((ok, no) => { share = { ok, no }; N.share(o.text, o.url); })
   };
   let lastTalk = false;
   const alive = () => !!byId.run && !byId.run.hidden;
-  const sound = () => { const s = APP.snd; if (!s) return; N.sound(s.gap, s.cad || 0, s.effort, s.on, s.quiet, s.firm, s.ear === 'one', s.voice === 'm', alive() || !!s.passing, s.heard ?? Math.abs(s.gap), s.warm, s.calm, s.brush); };
+  const sound = () => { const s = APP.snd, k = !keyOn.pause ? 0 : navigator.mediaSession.playbackState === 'paused' ? 2 : 1; if (k !== knob) N.remote(knob = k); if (!s) return; N.sound(s.gap, s.cad || 0, s.effort, s.on, s.quiet, s.firm, s.ear === 'one', s.voice === 'm', alive() || !!s.passing, s.heard ?? Math.abs(s.gap), s.warm, s.calm, s.brush); };
   const run = f => (...a) => { try { f(...a); } catch (e) { N.log('오류 ' + e + ' ' + (e.stack || '')); } sound(); Promise.resolve().then(() => Promise.resolve()).then(flush); };
   Object.assign(APP, {
     tree: tx => { const first = !nodes.length; if (first) { nodes = JSON.parse(tx).map((n, i) => new El(i, n)); for (const n of nodes) if (n.id) byId[n.id] = n; } return first; },
@@ -60,6 +61,7 @@ var window = globalThis, APP = {}; // APP: 앱이 부르는 함수들
       const k = N.talking(), s = APP.snd; if (lastTalk && !k && s?.talking) s.talking.onended?.(); lastTalk = k; }),
     event: run((i, t, v, key) => { const e = nodes[i]; if (!e || t === 'click' && e.closest('button')?.disabled) return; if (v !== null) { e.val = v; now.set(i + '|v', v); } if (t === 'focus') document.activeElement = e; if (t === 'blur') document.activeElement = null; fire(e, t, { key }); }),
     fix: run((lat, lon, acc, speed, alt, t) => pos?.ok({ timestamp: t, coords: { latitude: lat, longitude: lon, accuracy: acc, speed, altitude: alt } })),
+    press: run(() => keyOn.pause?.()), // 이어폰 버튼
     noFix: run(code => pos?.no({ code })),
     motion: (x, y, z) => { for (const f of winOn.devicemotion || []) f({ accelerationIncludingGravity: { x, y, z } }); },
     wantsMotion: () => !!winOn.devicemotion,
