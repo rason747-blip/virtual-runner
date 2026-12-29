@@ -199,7 +199,7 @@ static void block(void) {
   GO(near, gHeard, .1f); GO(gap, gGap, .15f); float W = gWarm, U = gHunt, V = gWin, Q = gCalm * (1 - U), P = gPass; a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1), front = clampf(-z / 2, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
   float b0 = breath, c0 = cloth, t0 = talk, bus0 = bus * duck, le0 = lean, hl0 = headLean;
   GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f : 1, talking ? .12f : .3f); GO(lean, (.6f + .2f * V) / (1 + a / 5), .1f); GO(headLean, (.5f + .25f * V) / (1 + a / 6), .1f);
-  GO(toneDb, 2 * front - 9 * back, .1f); GO(dullDb, 2 * front - 8 * back, .1f); GO(lowHz, fmaxf(1100, 12000 / (1 + near / (5 + 5 * U))) * (1 - .4f * W * (1 - U)), .1f); GO(deepDb, 4 * W + (3 - 2 * W) * V, .1f);
+  GO(toneDb, 2 * front - 9 * back, .1f); GO(dullDb, 2 * front - 8 * back, .1f); GO(lowHz, fmaxf(1100, 14000 / (1 + near / (12 + 6 * U))) * (1 - .4f * W * (1 - U)), .1f); GO(deepDb, 4 * W + (3 - 2 * W) * V, .1f);
   GO(breath, clampf((2.5f + 5 * U - gap) / (1.2f + 3 * U), 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / 3.5f) * (1 - .88f * Q) * (1 + .25f * P + .25f * V), .1f); GO(cloth, expf(-gap * gap / 2.5f) * (1 - .6f * Q) * (1 + 1.2f * P), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28) / (1 + fmaxf(0, fminf(a, 120) - 20) / 45), .1f);
   if (!on) next = .1 * FA_RATE;
   while (on && next < B) { // 다음 발걸음
@@ -227,7 +227,7 @@ static void block(void) {
     for (int i = 0; i < B; i++) { if (w->wait > 0) { w->wait--; continue; } if (w->pos >= w->n) { atomic_store_explicit(&w->state, 3, memory_order_release); break; } said[i] += w->buf[w->pos++] * (t0 + (talk - t0) * i / B); } }
   // 멀리서 외치는 목소리: 낮은 소리는 흩어지고, 힘준 소리가 남고, 메아리가 늦게 따라온다
   float r0 = far; GO(far, clampf((a - 8) / 40, 0, 1), .1f); highpass(&thin, 80 + 340 * far); peak(&edge, 2200, .8f, 4 * far); lowpass(&air, 14000 - 9000 * far); filter(&thin, said); filter(&edge, said); filter(&air, said); for (int i = 0; i < B; i++) voice[i] += said[i];
-  float f0 = wetF, h0 = wetH; GO(wetF, on ? .09f * sqrtf(1 + near / 5) : 0, .1f); GO(wetH, .06f, .1f);
+  float f0 = wetF, h0 = wetH; GO(wetF, on ? .09f * sqrtf(1 + near / 5) * fminf(1, .3f + near / 20) : 0, .1f); GO(wetH, .06f, .1f);
   for (int k = 0; k < 2; k++) { lowpass(&low[k], lowHz); lowshelf(&deep[k], 220, deepDb); shelf(&dull[k], 3000, dullDb); filter(&low[k], steps[k]); filter(&deep[k], steps[k]); filter(&dull[k], steps[k]); } shelf(&tone, 3500, toneDb); filter(&tone, voice);
   if (one || !H) { for (int i = 0; i < B; i++) l1[i] = r1[i] = steps[0][i] + steps[1][i]; memcpy(l2, voice, sizeof l2); memcpy(r2, voice, sizeof r2); }
   else {

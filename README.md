@@ -4,7 +4,7 @@
 
 - `index.html`, `app.js`: 아이폰 브라우저에서 쓰는 앱
 - `tracker.js`: 거리, 페이스, 러너와의 차이 계산
-- `friend/`: 이어폰으로 듣는 '같이 뛰는 친구'. 휴대폰만으로도 되고, 표준 블루투스로 심박수나 러닝 센서 값을 보내는 시계·심박 벨트·발 센서를 제조사와 상관없이 연결할 수 있다. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(freesound.org의 sturmankin, Walter_Odington, dragdark, Artmasterrich, `tools/sfx`로 만듦), 귀 울림 자료는 SADIE와 HUTUBS(`tools/ears`로 만듦). 쓴 자료와 허가 전문은 `friend/licenses.html`. 깜짝 승부, 막판 승부, 지난번의 나, 친한 친구의 기록과 겨루기를 포함하며 기록은 휴대폰 안에만 저장한다. 달릴 양은 거리 입력, 달리면서 정하기, 시간, 최근 기록에 맞춘 컨디션 중에 고른다. 글자체는 Pretendard, Barlow Condensed(모두 OFL, `friend/fonts/LICENSE.txt`)
+- `friend/`: 이어폰으로 듣는 '같이 뛰는 친구'. 휴대폰만으로도 되고, 표준 블루투스로 심박수나 러닝 센서 값을 보내는 시계·심박 벨트·발 센서를 제조사와 상관없이 연결할 수 있다. 목소리는 AI 음성(Qwen3-TTS), 발소리와 숨소리는 CC0 녹음(freesound.org의 vmgraw, worthahep88, Walter_Odington, dragdark, Artmasterrich, `tools/sfx`로 만듦), 귀 울림 자료는 SADIE와 HUTUBS(`tools/ears`로 만듦). 쓴 자료와 허가 전문은 `friend/licenses.html`. 깜짝 승부, 막판 승부, 지난번의 나, 친한 친구의 기록과 겨루기를 포함하며 기록은 휴대폰 안에만 저장한다. 달릴 양은 거리 입력, 달리면서 정하기, 시간, 최근 기록에 맞춘 컨디션 중에 고른다. 글자체는 Pretendard, Barlow Condensed(모두 OFL, `friend/fonts/LICENSE.txt`)
 - `garmin/`: 러닝을 기록하면서 페이스, 거리, 심박수 등을 `friend/` 화면으로 보내는 가민 시계 앱(피닉스 7)
 - `simulator/`: 안경을 썼을 때 보이는 화면 시안 (예시 값)
 - `test/`: 계산 시험. `node test/tracker.test.js`, `node test/friend.test.js`(가상 러너로 친구의 판단을 시험)
