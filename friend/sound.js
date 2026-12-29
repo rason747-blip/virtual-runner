@@ -27,7 +27,7 @@ class Spot {
   drop(x) { this.in.disconnect(x.g); x.g.disconnect(); x.c.disconnect(); }
 }
 class FriendSound {
-  constructor() { this.gap = 3; this.heard = null; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 180; this.effort = 0; this.foot = 0; this.puff = 0; this.exhale = 1; this.hard = false; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; this.files = {}; this.buf = {}; this.quiet = false; this.firm = false; this.fit = '1'; this.warm = this.calm = this.brush = this.hunt = this.win = 0; this.old = false; this.at = 3; this.sway = 0; this.used = []; }
+  constructor() { this.gap = 3; this.heard = null; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 180; this.effort = 0; this.foot = 0; this.puff = 0; this.exhale = 1; this.hard = false; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; this.files = {}; this.buf = {}; this.quiet = false; this.firm = false; this.fit = '1'; this.warm = this.calm = this.brush = this.hunt = this.win = 0; this.old = false; this.at = this.atV = 3; this.level = 1; this.other = false; this.far = 0; this.sway = 0; this.used = []; }
   // 반대쪽 귀만 줄인다. 두 귀 소리를 섞지 않아야 귀에 닿는 시간 차이(바이노럴)가 산다. v: -1 왼쪽 ~ 1 오른쪽
   sides() {
     const ac = this.ac, s = ac.createChannelSplitter(2), m = ac.createChannelMerger(2), l = ac.createGain(), r = ac.createGain();
@@ -46,8 +46,8 @@ class FriendSound {
     // 제치는 순간의 바람. 친구와 같은 자리에서 앞에서 뒤로 스친다
     const nb = ac.createBuffer(1, 2 * ac.sampleRate, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true; this.wind = F('bandpass', 400); this.wind.Q.value = .7; this.gust = G(); this.gust.gain.value = 0; ns.connect(this.wind); this.wind.connect(this.gust); this.gust.connect(this.tone); ns.start();
     // 멀리서 외치는 목소리: 낮은 소리는 흩어지고, 힘준 소리가 남고, 메아리가 늦게 따라온다
-    this.talk = G(); this.thin = F('highpass', 80); this.edge = F('peaking', 2200); this.edge.Q.value = .8; this.air = F('lowpass', 14000); this.talk.connect(this.thin); this.thin.connect(this.edge); this.edge.connect(this.air); this.air.connect(this.tone);
-    this.head = new Spot(ac, 2); this.head.out.connect(this.headLean.in);
+    this.talk = G(); this.thin = F('highpass', 80); this.edge = F('peaking', 2200); this.edge.Q.value = .8; this.air = F('lowpass', 14000); this.talk.connect(this.thin); this.thin.connect(this.edge); this.edge.connect(this.air); this.toneV = F('highshelf', 3500); this.air.connect(this.toneV);
+    this.head = new Spot(ac, 2); this.head.out.connect(this.headLean.in); this.headV = new Spot(ac, 2); this.leanV = this.sides(); this.leanV.out.connect(this.out); this.headV.out.connect(this.leanV.in); // 친구의 말은 따로 놓는다. 다음 사람이 옆에 있어도 친구는 저 앞에서 외친다
     // 옅은 바깥 울림. 멀어질수록 곧장 오는 소리보다 덜 줄어 거리가 느껴진다
     this.wetFeet = G(); this.wetHead = G(); this.wetFeet.gain.value = this.wetHead.gain.value = 0; const hp = F('highpass', 300), lp = F('lowpass', 4000); this.wet = ac.createConvolver(); this.wet.normalize = false; this.wetFeet.connect(hp); this.wetHead.connect(hp); hp.connect(lp); lp.connect(this.wet); this.wet.connect(this.out);
     this.wetTalk = G(); this.wetTalk.gain.value = 0; this.wetTalk.connect(hp); this.echo = [.17, .31].map(d => { const w = ac.createDelay(.5), g = G(); w.delayTime.value = d; g.gain.value = 0; w.connect(g); g.connect(hp); return { w, g }; });
@@ -63,22 +63,22 @@ class FriendSound {
     Promise.all(['shout.json', `shout-${v}.mp3`].map(n => this.get(n))).then(([s, b]) => { this.shout = s; this.buf[v + '3'] = b; }).catch(() => {}); // 외치는 목소리. 없으면 보통 목소리로 말한다
   }
   route() {
-    if (!this.ac || this.way === this.ear) return; this.way = this.ear; const one = this.ear === 'one'; for (const n of [this.feet[0].dull, this.feet[1].dull, this.tone, this.air]) n.disconnect(); this.air.connect(this.tone);
+    if (!this.ac || this.way === this.ear) return; this.way = this.ear; const one = this.ear === 'one'; for (const n of [this.feet[0].dull, this.feet[1].dull, this.tone, this.toneV, this.air]) n.disconnect(); this.air.connect(this.toneV);
     for (const f of this.feet) if (one) f.dull.connect(this.duck); else { f.dull.connect(f.spot.in); f.dull.connect(this.wetFeet); }
-    if (one) this.tone.connect(this.out); else { this.tone.connect(this.head.in); this.tone.connect(this.wetHead); this.air.connect(this.wetTalk); for (const e of this.echo) this.air.connect(e.w); }
+    if (one) { this.tone.connect(this.out); this.toneV.connect(this.out); } else { this.tone.connect(this.head.in); this.tone.connect(this.wetHead); this.toneV.connect(this.headV.in); this.toneV.connect(this.wetHead); this.air.connect(this.wetTalk); for (const e of this.echo) this.air.connect(e.w); }
   }
   run(on) { this.on = on; if (this.ac) { if (on) this.at = this.gap; this.nextStep = this.ac.currentTime + .1; this.bus.gain.setTargetAtTime(on ? this.quiet ? .7 : 1 : 0, this.ac.currentTime, .15); if (!on) this.hush(); } }
   place() {
-    const T = this.ac.currentTime, W = this.warm, H = this.hunt, V = this.win, Q = this.calm * (1 - H), P = this.brush; this.at += (this.gap - this.at) * (1 - Math.exp(-Math.min(.2, T - (this.atT ?? 0)) / .15)); this.atT = T; // 자리를 매끄럽게 옮긴다
+    const T = this.ac.currentTime, W = this.warm, H = this.hunt, V = this.win, Q = this.calm * (1 - H), P = this.brush; const K = 1 - Math.exp(-Math.min(.2, T - (this.atT ?? 0)) / .15), L = this.level; this.at = L ? this.at + (this.gap - this.at) * K : this.gap; this.atV = this.other ? this.atV + (this.far - this.atV) * K : this.at; this.atT = T; // 자리를 매끄럽게 옮긴다
     const a = Math.abs(this.at), h = this.heard ?? a, t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), z = -this.at;
-    const back = Math.max(0, Math.min(1, (z - .2) / 1.5)); // 뒤는 귓바퀴에 가려 어둡다. 앞의 밝기는 귀 울림 표에 들어 있다
-    if (this.table) for (const x of [this.feet[0].spot, this.feet[1].spot, this.head]) x.move(this.table, this.at);
-    const u = Math.max(0, Math.min(1, this.at / 5)), off = 1 - u * u * (3 - 2 * u); // 앞으로 갈수록 정면으로 모인다
-    this.lean.set(this.side * off * (.6 + .2 * V) / (1 + a / 5), t); this.headLean.set(this.side * off * (.5 + .25 * V) / (1 + a / 6), t); set(this.wind.frequency, 350 + 1150 * V); set(this.gust.gain, GUST * V * V * (this.quiet ? .7 : 1)); set(this.tone.gain, -7 * back); for (const f of this.feet) { set(f.dull.gain, -6 * back); set(f.low.frequency, Math.max(1100, 14000 / (1 + h / (12 + 6 * H))) * (1 - .4 * W * (1 - H))); set(f.deep.gain, 4 * W + (3 - 2 * W) * V); }
+    const aV = Math.abs(this.atV), dim = z => Math.max(0, Math.min(1, (z - .2) / 1.5)), back = dim(z); // 뒤는 귓바퀴에 가려 어둡다. 앞의 밝기는 귀 울림 표에 들어 있다
+    if (this.table) for (const x of [this.feet[0].spot, this.feet[1].spot, this.head]) x.move(this.table, this.at); if (this.table) this.headV.move(this.table, this.atV);
+    const aside = g => { const u = Math.max(0, Math.min(1, g / 5)); return 1 - u * u * (3 - 2 * u); }, off = aside(this.at); // 앞으로 갈수록 정면으로 모인다
+    this.lean.set(this.side * off * (.6 + .2 * V) / (1 + a / 5), t); this.headLean.set(this.side * off * (.5 + .25 * V) / (1 + a / 6), t); set(this.wind.frequency, 350 + 1150 * V); this.leanV.set(this.side * aside(this.atV) * (.5 + .25 * V) / (1 + aV / 6), t); set(this.toneV.gain, -7 * dim(-this.atV)); set(this.gust.gain, L * GUST * V * V * (this.quiet ? .7 : 1)); set(this.tone.gain, -7 * back); for (const f of this.feet) { set(f.dull.gain, -6 * back); set(f.low.frequency, Math.max(1100, 14000 / (1 + h / (12 + 6 * H))) * (1 - .4 * W * (1 - H))); set(f.deep.gain, 4 * W + (3 - 2 * W) * V); }
     set(this.wetFeet.gain, this.on ? .09 * Math.sqrt(1 + h / 5) * Math.min(1, .3 + h / 20) : 0); set(this.wetHead.gain, .06);
-    set(this.breath.gain, Math.max(0, Math.min(1, (1.8 + 5.7 * H - this.at) / (1.2 + 3 * H))) * .92 / (1 + Math.max(0, a - .5) / (z > 0 ? 5 : 3.5)) * (1 - .88 * Q) * (1 + .25 * P + .25 * V)); set(this.cloth.gain, Math.exp(-this.at * this.at / 2.5) * (1 - .6 * Q) * (1 + 1.2 * P)); // 옷 스치는 소리는 바로 옆에서만 은은하게
-    const r = Math.max(0, Math.min(1, (a - 8) / 40)); set(this.thin.frequency, 80 + 340 * r); set(this.edge.gain, 4 * r); set(this.air.frequency, 14000 - 9000 * r); set(this.wetTalk.gain, .12 * r); set(this.echo[0].g.gain, .11 * r); set(this.echo[1].g.gain, .04 * r);
-    set(this.talk.gain, (this.quiet ? .8 : 1.15) / (1 + Math.min(a, 40) / 28) / (1 + Math.max(0, Math.min(a, 120) - 20) / 45)); // 멀수록 계속 작아진다. 120m 부터는 알아들을 만큼 남긴다
+    set(this.breath.gain, L * Math.max(0, Math.min(1, (1.8 + 5.7 * H - this.at) / (1.2 + 3 * H))) * .92 / (1 + Math.max(0, a - .5) / (z > 0 ? 5 : 3.5)) * (1 - .88 * Q) * (1 + .25 * P + .25 * V)); set(this.cloth.gain, L * Math.exp(-this.at * this.at / 2.5) * (1 - .6 * Q) * (1 + 1.2 * P)); // 옷 스치는 소리는 바로 옆에서만 은은하게
+    const r = Math.max(0, Math.min(1, (aV - 8) / 40)); set(this.thin.frequency, 80 + 340 * r); set(this.edge.gain, 4 * r); set(this.air.frequency, 14000 - 9000 * r); set(this.wetTalk.gain, .12 * r); set(this.echo[0].g.gain, .11 * r); set(this.echo[1].g.gain, .04 * r);
+    set(this.talk.gain, (this.quiet ? .8 : 1.15) / (1 + Math.min(aV, 40) / 28) / (1 + Math.max(0, Math.min(aV, 120) - 20) / 45)); // 멀수록 계속 작아진다. 120m 부터는 알아들을 만큼 남긴다
   }
   clip(buf, [at, len], t, gain, rate, dest) { const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(dest); s.start(t, at, len); return s; }
   one(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -88,17 +88,18 @@ class FriendSound {
     while (this.nextStep < now + .16) {
       const t = this.nextStep, still = !this.cad, old = this.old, H = this.hunt, V = this.win, E = old ? 0 : Math.max(this.effort, .85 * H), W = this.warm, P = this.brush, R = Math.random, side = this.foot % 2 ? 1.03 : .97;
       this.sway = this.sway * .9 + (R() - .5) * .09; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다
-      const l = (this.firm ? c4(this.foot) : old ? .85 + R() * .3 : (.93 + R() * .14 + this.sway) * side) * (1 + .12 * V) / Math.pow(1 + (this.heard ?? Math.abs(this.gap)) / (5 + 3 * H), 1.15), left = this.foot % 2, iv = still ? .85 : 60 / this.cad, low = this.feet[left].low, bend = 1 + .06 * V * Math.tanh(this.at); // 다가올 때 높고 지나가면 낮다
+      const N = this.other, l = this.level * (this.firm ? c4(this.foot) : old ? .85 + R() * .3 : (.93 + R() * .14 + this.sway) * side) * (1 + .12 * V) / Math.pow(1 + (this.heard ?? Math.abs(this.gap)) / (5 + 3 * H), 1.15), left = this.foot % 2, iv = still ? .85 : 60 / this.cad, low = this.feet[left].low, bend = 1 + .06 * V * Math.tanh(this.at); // 다가올 때 높고 지나가면 낮다
       if (!still) { // 멈춰 서 있을 때는 숨소리만 낸다
       const o = ac.createOscillator(), g = ac.createGain();
       // 처음에는 가볍고, 지치거나 치고 나갈 때는 무겁다. 발이 잘 맞을수록 더 깊고 길게 울린다
-      const n = 1 - .08 * E - .06 * W, len = .1 + .04 * W; o.frequency.setValueAtTime((left ? 118 : 106) * n, t); o.frequency.exponentialRampToValueAtTime(46 * n, t + .08); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5 * l * (old ? 1 : .85 + .35 * E + .25 * W + .15 * P), t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g); g.connect(low); o.start(t); o.stop(t + len + .02);
-      const S = old ? this.map.step.slice(0, 6) : this.map.step; let s; do s = this.one(S); while (this.used.includes(s)); this.used.push(s); while (this.used.length > (old ? 1 : 8)) this.used.shift(); this.clip(this.buf.sfx, s, t, 1.5 * l * (old ? 1 : .93 + .1 * E - .1 * W + .15 * P), bend * (left ? 1.05 : .98) * (old ? 1 : 1.02 - .06 * E) * (.95 + Math.random() * .1), low);
+      const n = (1 - .08 * E - .06 * W) * (N ? .88 : 1), len = .1 + .04 * W; o.frequency.setValueAtTime((left ? 118 : 106) * n, t); o.frequency.exponentialRampToValueAtTime(46 * n, t + .08); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5 * l * (old ? 1 : .85 + .35 * E + .25 * W + .15 * P), t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g); g.connect(low); o.start(t); o.stop(t + len + .02);
+      const S = old ? this.map.step.slice(0, 6) : this.map.step; let s; do s = this.one(S); while (this.used.includes(s)); this.used.push(s); while (this.used.length > (old ? 1 : 8)) this.used.shift(); this.clip(this.buf.sfx, s, t, 1.5 * l * (old ? 1 : .93 + .1 * E - .1 * W + .15 * P), bend * (N ? .9 : 1) * (left ? 1.05 : .98) * (old ? 1 : 1.02 - .06 * E) * (.95 + Math.random() * .1), low);
       }
       if (!still) this.clip(this.buf.sfx, this.one(this.map.cloth), t + iv * .4, .5 * (.7 + Math.random() * .6), .9 + Math.random() * .2, this.cloth);
       this.hard = Math.max(this.effort, .85 * H) > (this.hard ? .4 : .55); // 편할 때는 세 걸음마다, 힘들 때는 두 걸음마다 숨을 쉰다
       const puff = ++this.puff >= (this.hard || still ? 2 : 3); if (puff) { this.puff = 0; this.exhale ^= 1; }
-      if (puff && !this.talking) { const c = this.exhale, k = c ? 'out' : 'in'; this.clip(this.buf.sfx, this.one(old ? this.map.breath[this.voice][k].slice(0, 3) : this.map.breath[this.voice][k]), t, (c ? .5 : .3) * (1 + .5 * Math.max(this.effort, .85 * H)) * (.85 + Math.random() * .3), (.96 + Math.random() * .1), this.breath); }
+      if (puff && (N || !this.talking)) { const c = this.exhale, k = c ? 'out' : 'in', B = this.map.breath[N ? this.voice === 'f' ? 'm' : 'f' : this.voice][k]; // 다음 사람은 다른 목소리의 숨과 조금 더 묵직한 발소리를 낸다
+        this.clip(this.buf.sfx, this.one(old ? B.slice(0, 3) : B), t, (c ? .5 : .3) * (1 + .5 * Math.max(this.effort, .85 * H)) * (.85 + Math.random() * .3), (.96 + Math.random() * .1), this.breath); }
       this.foot++; this.nextStep += iv * (1 + (this.firm ? 0 : (Math.random() - .5) * .03));
     }
   }
