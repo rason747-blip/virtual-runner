@@ -1,6 +1,6 @@
 // 가상 러너로 친구의 판단을 시험한다. node test/friend.test.js [무작위 러너 수]
 const fs = require('fs'), dir = __dirname + '/../friend/';
-const { Tracker, Heart, Buddy, Past, Log, Share, Duel, feelPlan, Feel } = new Function(['tracker.js', 'game.js', 'buddy.js'].map(f => fs.readFileSync(dir + f, 'utf8')).join('\n') + '\nreturn { Tracker, Heart, Buddy, Past, Log, Share, Duel, feelPlan, Feel };')();
+const { Tracker, Heart, Buddy, Past, Log, Share, Duel, feelPlan, Feel, buildPlan } = new Function(['tracker.js', 'game.js', 'buddy.js'].map(f => fs.readFileSync(dir + f, 'utf8')).join('\n') + '\nreturn { Tracker, Heart, Buddy, Past, Log, Share, Duel, feelPlan, Feel, buildPlan };')();
 const pace = p => Math.floor(p / 60) + ':' + String(Math.round(p % 60)).padStart(2, '0');
 
 // o: goal 목표, can 편하게 낼 수 있는 페이스, follow 친구를 따라가려는 정도 0~1, act(t) → {v 속도 배율, stop, walk, dark 신호 끊김, grade 경사, beat 심박 오류}
@@ -100,10 +100,12 @@ const cases = [
   ['말수: 5km 느림', { can: 345, min: 30, metres: 5000, duel: 1, fight: .04, soft: false }, r => r.lines.length <= 12],
   ['말수: 자유 잘 맞춤, 승부 없음', { can: 325, pace: 330, follow: .7, min: 30, soft: false }, r => r.lines.length <= 5],
   ['같이 가기에는 없음', { can: 360, pace: 360, min: 30 }, r => !['dist', 'tip', 'drift', 'closer', 'seen'].some(k => r.has(k))],
-  ['빌드업 5km, 끝까지 따라감', { can: 320, pace: 330, follow: .95, min: 32, metres: 5000, soft: false, opt: { build: 10 } }, r => r.goal === 330 && r.b.friend.base === 330 && r.maxGap < 25 && r.has('done') && r.lines.length <= 9],
-  ['빌드업 5km, 뒤로 갈수록 못 버팀', { can: 350, pace: 390, follow: .9, min: 32, metres: 5000, soft: false, opt: { build: 15 } }, r => r.goal === 330 && r.maxGap > 35],
-  ['빌드업, 같이 가기', { can: 350, pace: 350, follow: .7, min: 32, metres: 5000, opt: { build: 15 } }, r => r.goal >= 330 && r.maxGap < 35],
-  ['빌드업 12km', { can: 320, pace: 392, follow: .95, min: 70, metres: 12000, soft: false, opt: { build: 10 } }, r => r.goal === 330 && r.maxGap < 30],
+  ['빌드업 5km, 끝까지 따라감', { can: 320, pace: 330, follow: .95, min: 32, metres: 5000, soft: false, opt: { build: { slow: 370, every: 1 } } }, r => r.goal === 330 && r.b.friend.base === 330 && r.maxGap < 25 && r.has('done') && r.lines.length <= 9],
+  ['빌드업 5km, 뒤로 갈수록 못 버팀', { can: 350, pace: 390, follow: .9, min: 32, metres: 5000, soft: false, opt: { build: { slow: 390, every: 1 } } }, r => r.goal === 330 && r.maxGap > 35],
+  ['빌드업, 같이 가기', { can: 350, pace: 350, follow: .7, min: 32, metres: 5000, opt: { build: { slow: 390, every: 1 } } }, r => r.goal >= 330 && r.maxGap < 35],
+  ['빌드업 12km', { can: 320, pace: 390, follow: .95, min: 70, metres: 12000, soft: false, opt: { build: { slow: 370, every: 1 } } }, r => r.goal === 330 && r.maxGap < 30],
+  ['빌드업 10km, 2km마다', { can: 320, pace: 390, follow: .95, min: 62, metres: 10000, soft: false, opt: { build: { slow: 390, every: 2 } } }, r => r.goal === 330 && r.maxGap < 30],
+  ['빌드업 5km, 3등분', { can: 320, pace: 370, follow: .95, min: 32, metres: 5000, soft: false, opt: { build: { slow: 370, every: 'third' } } }, r => r.goal === 330 && r.maxGap < 30],
   ['인터벌 400m 6번', { goal: 300, can: 300, min: 32, soft: false, opt: { reps: { n: 6, dist: 400, rest: 200, warm: 1000 } } }, r => r.reps.length === 6 && r.reps.every(x => Math.abs(x.gap) < 25 && x.m >= 400 && x.m < 410) && r.count('repgo') === 5 && r.count('replast') === 1 && r.count('represt') === 5 && r.count('repend') === 1 && r.lines.length <= 15],
   ['인터벌, 느린 사람도 다시 나란히', { goal: 300, can: 350, min: 40, soft: false, opt: { reps: { n: 5, dist: 1000, rest: 200, warm: 0 } } }, r => r.reps.length === 5 && r.reps.every(x => x.gap > 60 && x.gap < 230) && r.starts.every(g => Math.abs(g) < 2.5) && !r.has('dist')],
   ['인터벌, 같이 가기', { goal: 300, can: 350, min: 30, opt: { reps: { n: 6, dist: 400, rest: 200, warm: 0 } } }, r => r.reps.length === 6 && r.reps.every(x => x.gap < 14)],
@@ -125,6 +127,10 @@ for (const [name, o, ok] of cases) {
 }
 console.log(`상황 ${cases.length}개 중 ${cases.length - bad}개 통과`);
 
+{ // 빌드업 계획
+  const P = (g, slow, every, m) => buildPlan(g, { slow, every }, m), eq = (a, b) => a.list.join() === b.join(), x = [eq(P(330, 370, 1, 5000), [370, 360, 350, 340, 330]) && P(330, 370, 1, 5000).time === 1750, eq(P(330, 390, 2, 10000), [390, 375, 360, 345, 330]) && P(330, 390, 2, 10000).step === 15, eq(P(330, 370, 2, 5000), [370, 350, 330]) && P(330, 370, 2, 5000).time === 1770, eq(P(330, 390, 'third', 7500), [390, 360, 330]) && P(330, 390, 'third', 7500).time === 2700, eq(P(330, 370, 1, 5250), [370, 360, 350, 340, 330]) && P(330, 370, 1, 5250).time === 1832.5, eq(P(330, 370, 1, 500), [330]), eq(P(330, 330, 1, 3000), [330, 330, 330]), P(300, 370, 1, 42195).list.at(-1) === 300];
+  console.log('빌드업 계획', x.every(Boolean) ? '통과' : '실패 ' + x); if (!x.every(Boolean)) process.exitCode = 1;
+}
 // 무작위 러너: 능력, 습관, 멈춤, 걷기, 신호 끊김, 언덕, 심박 오류를 섞는다
 const N = +process.argv[2] || 300, stat = { wrong: 0, able: 0, slow: 0, fit: 0, far: 0, talk: 0, swing: 0, gap: 0 }; let fails = [];
 for (let n = 1; n <= N; n++) {

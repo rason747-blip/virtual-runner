@@ -208,7 +208,7 @@ const CHAT = /^(pass|caught|chase|tough|hill|again|stop|walk|up|easy|pull|wait|t
 // 달리는 중의 상황을 가린다: run 달리기, walk 걷기, stop 멈춤, lost 신호 끊김
 class Buddy {
   // duel: Duel 설정, past: 함께 뛸 저장된 기록, who: 'me' 지난번의 나 | 'rv' 친한 친구, intro: 처음에 할 말들, back: 오랜만에 달림, night: 밤, praise: 완주 뒤 할 칭찬을 고르는 함수
-  constructor({ goal, soft = true, top = null, metres = 0, duel = {}, past = null, who = 'me', intro = [], back = false, night = false, praise = null, time = 0, least = 0, build = 0, reps = null, cadence = 180 }) { // top: 최대 심박수(null 이면 심박수 무시), time: 시간으로 정했을 때(초), least: 이만큼만 뛰어도 성공인 거리(m), build: 1km 마다 빨라질 초, reps: 인터벌 설정, cadence: 친구가 뛸 때 1분 동안의 걸음 수
+  constructor({ goal, soft = true, top = null, metres = 0, duel = {}, past = null, who = 'me', intro = [], back = false, night = false, praise = null, time = 0, least = 0, build = 0, reps = null, cadence = 180 }) { // top: 최대 심박수(null 이면 심박수 무시), time: 시간으로 정했을 때(초), least: 이만큼만 뛰어도 성공인 거리(m), build: 빌드업 { slow 시작 페이스, every 간격 }, reps: 인터벌 설정, cadence: 친구가 뛸 때 1분 동안의 걸음 수
     this.end = goal; this.build = past || !metres ? 0 : build; if (this.build) goal = buildPace(goal, build, metres, 0); if (past) reps = null; this.reps = reps && new Reps(reps); if (reps) { metres = time = least = 0; duel = { on: false, final: false }; }
     this.time = time; this.least = least; this.open = !metres;
     this.past = past; this.who = who; this.intro = intro.slice(); this.metres = metres; this.praise = praise; this.duel = new Duel(past ? { on: false, final: false } : duel); this.log = new Log(); if (past) { goal = past.s / past.d * 1000; soft = false; }

@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 </head><body>
 <section id="setup">
 <header class="track">
@@ -12,6 +12,7 @@
 <div class="seg" data-k="train" role="group" aria-label="어떤 훈련을 할까요"><button data-v="pace">페이스</button><button data-v="build">빌드업</button><button data-v="int">인터벌</button></div>
 <p id="trainT" class="how"></p>
 <div class="seg" id="withBox" data-k="with" role="group" aria-label="누구와 달릴까요"><button data-v="pace">페이스 친구</button><button data-v="me">지난번의 나</button><button data-v="rv">친한 친구</button></div>
+<div id="slowBox" class="big two" hidden><div><span>시작 페이스</span><output id="slow" class="num"></output><input class="num" data-set="slow" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="시작 페이스 직접 입력" hidden></div><div class="dial" data-of="slow"></div><div class="ends"><button data-l="5" aria-label="시작 5초 느리게">느리게</button><button data-l="-5" aria-label="시작 5초 빠르게">빠르게</button></div></div>
 <div id="paceBox" class="big"><div><span id="goalT">1km 페이스</span><output id="goal" class="num"></output><input class="num" data-set="goal" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="1km 페이스 직접 입력" hidden></div><div class="dial" data-of="goal"></div><div class="ends"><button data-g="5" aria-label="5초 느리게">느리게</button><button data-g="-5" aria-label="5초 빠르게">빠르게</button></div></div>
 <div id="pastBox" class="big" hidden><div><span id="pastT"></span><output id="pastP" class="num"></output></div></div>
 <p id="withT"></p>
@@ -35,7 +36,7 @@
 <div class="step" id="distBox"><label><input id="len" class="num" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="오늘 거리, km"><b>km</b></label><div class="dial" data-of="len"></div><div class="ends"><button data-m="-0.25" aria-label="0.25km 줄이기">짧게</button><button data-m="0.25" aria-label="0.25km 늘리기">길게</button></div></div>
 <div class="step" id="timeBox"><label><output id="mins" class="num"></output><input class="num" data-set="mins" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="시간 직접 입력, 분" hidden><b>분</b></label><div class="dial" data-of="mins"></div><div class="ends"><button data-n="-5" aria-label="5분 줄이기">짧게</button><button data-n="5" aria-label="5분 늘리기">길게</button></div></div>
 <div class="seg" id="feelBox" data-k="feel" role="group" aria-label="오늘 컨디션"><button data-v="light">가볍게</button><button data-v="normal">보통</button><button data-v="long">길게</button></div>
-<div id="stepBox" hidden><h2>1 km마다 빨라질 만큼</h2><div class="seg" data-k="step" role="group" aria-label="1 km마다 빨라질 만큼"><button data-v="5">5초</button><button data-v="10">10초</button><button data-v="15">15초</button></div></div>
+<div id="stepBox" hidden><h2>빨라지는 간격</h2><div class="seg" data-k="every" role="group" aria-label="빨라지는 간격"><button data-v="1">1 km마다</button><button data-v="2">2 km마다</button><button data-v="third">3등분</button></div></div>
 <p class="dim" id="byT"></p>
 <div id="leadBox">
 <h2>승부 <small id="tally"></small></h2>
@@ -94,4 +95,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=28"></script><script src="game.js?v=28"></script><script src="buddy.js?v=28"></script><script src="sound.js?v=28"></script><script src="app.js?v=28"></script><script src="dial.js?v=28"></script></body></html>
+<script src="tracker.js?v=29"></script><script src="game.js?v=29"></script><script src="buddy.js?v=29"></script><script src="sound.js?v=29"></script><script src="app.js?v=29"></script><script src="dial.js?v=29"></script></body></html>

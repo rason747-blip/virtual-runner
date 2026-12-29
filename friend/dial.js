@@ -3,6 +3,7 @@
   const $ = i => document.getElementById(i), GAP = 13, mmss = s => Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0');
   const KIND = { // 왼쪽 끝 값, 한 칸, 칸 수, 큰 눈금 간격, 이름표
     goal: { from: 600, step: -5, n: 85, big: 6, name: mmss, read: () => { const m = /(\d+)'(\d+)/.exec($('goal').textContent); return m ? m[1] * 60 + +m[2] : NaN; }, less: '[data-g="5"]', more: '[data-g="-5"]' },
+    slow: { from: 600, step: -5, n: 85, big: 6, name: mmss, read: () => { const m = /(\d+)'(\d+)/.exec($('slow').textContent); return m ? m[1] * 60 + +m[2] : NaN; }, less: '[data-l="5"]', more: '[data-l="-5"]' },
     len: { from: .5, step: .25, n: 169, big: 4, off: 2, name: v => v, read: () => parseFloat($('len').value), put: v => { const e = $('len'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } },
     mins: { from: 10, step: 5, n: 59, big: 4, name: v => v, read: () => +$('mins').textContent, less: '[data-n="-5"]', more: '[data-n="5"]' },
     reps: { from: 2, step: 1, n: 29, big: 4, off: 2, name: v => v, read: () => +$('reps').textContent, less: '[data-r="-1"]', more: '[data-r="1"]' },
@@ -43,7 +44,7 @@
   };
   for (const i of document.querySelectorAll('input[data-set]')) {
     const out = $(i.dataset.set); out.addEventListener('click', () => { if (twice(out)) open(out, i); }); i.addEventListener('keydown', e => { if (e.key === 'Enter') i.blur(); });
-    i.addEventListener('input', () => { const n = i.value.replace(/\D/g, '').slice(0, i.dataset.set === 'goal' ? 4 : 3); i.value = i.dataset.set === 'goal' && n.length > 2 ? n.slice(0, -2) + "'" + n.slice(-2) : n; });
+    i.addEventListener('input', () => { const n = i.value.replace(/\D/g, '').slice(0, /goal|slow/.test(i.dataset.set) ? 4 : 3); i.value = /goal|slow/.test(i.dataset.set) && n.length > 2 ? n.slice(0, -2) + "'" + n.slice(-2) : n; });
   }
   const len = $('len'); len.parentNode.addEventListener('click', e => { if (document.activeElement === len) return; e.preventDefault(); if (twice(len)) len.focus(); });
   document.addEventListener('pointerdown', e => { const a = document.activeElement; if (a && a.localName === 'input' && a.closest('#setup') && !a.parentNode.contains(e.target)) a.blur(); });
