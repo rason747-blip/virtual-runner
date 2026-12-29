@@ -1,5 +1,5 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '8', NEW = { 'sfx.mp3': '13', 'sounds.json': '13', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '9', 'lead-f.mp3': '9', 'lead-m.mp3': '9', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
+const VER = '8', NEW = { 'sfx.mp3': '16', 'sounds.json': '16', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '9', 'lead-f.mp3': '9', 'lead-m.mp3': '9', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
 const GUST = 1.2; // 바람의 크기
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
 // 귀 울림 표(ears-N.bin). 친구가 지나는 길의 자리마다 왼발, 오른발, 머리에서 두 귀까지의 울림이 들어 있다. 아이폰 앱도 같은 표를 쓴다
@@ -101,7 +101,8 @@ class FriendSound {
       this.hard = Math.max(this.effort, .85 * H) > (this.hard ? .4 : .55); // 편할 때는 세 걸음마다, 힘들 때는 두 걸음마다 숨을 쉰다
       const puff = ++this.puff >= (this.hard || still ? 2 : 3); if (puff) { this.puff = 0; this.exhale ^= 1; }
       if (puff && !(this.talking && (!N || this.hailing))) { const c = this.exhale, k = c ? 'out' : 'in', B = this.map.breath[N ? this.voice === 'f' ? 'm' : 'f' : this.voice][k]; // 다음 사람은 다른 목소리의 숨과 조금 더 묵직한 발소리를 낸다
-        this.clip(this.buf.sfx, this.one(old ? B.slice(0, 3) : B), t, (c ? .5 : .3) * (1 + .5 * Math.max(this.effort, .85 * H)) * (.85 + Math.random() * .3), (.96 + Math.random() * .1), this.breath); }
+        const h = B.length / 2; // 앞의 절반은 편한 숨, 뒤의 절반은 조금 찬 숨
+        this.clip(this.buf.sfx, this.one(this.hard ? B.slice(h) : B.slice(0, h)), t, (c ? .5 : .3) * (1 + .5 * Math.max(this.effort, .85 * H)) * (.85 + Math.random() * .3), (.96 + Math.random() * .1), this.breath); }
       this.foot++; this.nextStep += iv * (1 + (this.firm ? 0 : (Math.random() - .5) * .03));
     }
   }

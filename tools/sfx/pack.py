@@ -1,4 +1,4 @@
-# cut.py 가 만든 소리와 옷 스치는 소리(잡음으로 만든 것)를 한 파일로 묶고 자리를 sounds.json 에 적는다
+# cut.py 의 발소리(step*), breath.py 의 숨소리(w_*, m_*)를 한 폴더에 모은 것과 옷 스치는 소리(잡음으로 만든 것)를 한 파일로 묶고 자리를 sounds.json 에 적는다
 # 쓰는 법: python pack.py <cut.py 출력 폴더> <friend 폴더>
 import sys,glob,json,numpy as np,soundfile as sf,librosa
 from scipy.signal import butter,sosfilt

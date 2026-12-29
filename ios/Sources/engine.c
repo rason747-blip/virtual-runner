@@ -187,8 +187,9 @@ static void compress(float *l, float *r) {
 }
 
 static void play(int kind, int at, float gain, float rate, int to) {
-  int n = atomic_load(&count[kind]), i, again; if (!n) return;
-  do { i = (int)(rnd() * n); again = 0; if (kind == FA_STEP && n > 8) for (int k = 0; k < 8; k++) again |= lastSteps[k] == i; } while (again); if (kind == FA_STEP) lastSteps[stepAt++ & 7] = i;
+  int n = atomic_load(&count[kind]), i, again, from = 0; if (!n) return;
+  if (kind != FA_STEP && kind != FA_CLOTH && n > 1) { n /= 2; if (hard) from = n; } // 숨은 앞의 절반이 편한 숨, 뒤의 절반이 조금 찬 숨
+  do { i = from + (int)(rnd() * n); again = 0; if (kind == FA_STEP && n > 8) for (int k = 0; k < 8; k++) again |= lastSteps[k] == i; } while (again); if (kind == FA_STEP) lastSteps[stepAt++ & 7] = i;
   for (int s = 0; s < 24; s++) if (!shots[s].buf) { shots[s] = (Shot){ sfx + spot[kind][i].at, spot[kind][i].n, 0, rate, gain, at, to }; return; }
 }
 static float soft(float x) { float a = fabsf(x); return a < .7f ? x : copysignf(.7f + .28f * tanhf((a - .7f) / .28f), x); }

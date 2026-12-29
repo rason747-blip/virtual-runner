@@ -1,5 +1,5 @@
-# 발소리와 숨소리를 만든다. 재료는 모두 CC0 녹음(freesound.org). FSD50K 에 실린 파일을 snd/ 에 둔다
-#   발소리 257697, 257700 (vmgraw, 콘크리트 위 달리기), 319224 (worthahep88, 테니스화로 흙 위 달리기)  여성 숨 18631 (Walter_Odington)  남성 숨 202271 (dragdark, 언덕을 달려 내려온 뒤의 날숨), 345459 (Artmasterrich, 들숨)
+# 발소리와 남성 숨의 바탕을 만든다. 숨소리는 breath.py 가 이어서 목소리에 맞춘다. 재료는 모두 CC0 녹음(freesound.org). FSD50K 에 실린 파일을 snd/ 에 둔다
+#   발소리 257697, 257700 (vmgraw, 콘크리트 위 달리기), 319224 (worthahep88, 테니스화로 흙 위 달리기)  남성 숨 202271 (dragdark, 언덕을 달려 내려온 뒤의 날숨), 345459 (Artmasterrich, 들숨)
 # 쓰는 법: python cut.py <snd 폴더> <출력 폴더>
 import sys,os,numpy as np,soundfile as sf
 from scipy.signal import resample_poly,butter,sosfilt,sosfiltfilt,find_peaks
@@ -65,4 +65,4 @@ SEG={'18631':{'in':[(.85,1.5),(2.2,2.85),(3.5,4.07),(4.68,5.18),(6.68,7.1)],'out
      '202271':{'out':[(.58,1.3),(2.1,2.85),(3.82,4.6),(5.2,5.95),(7.74,8.42),(8.98,9.55)]},
      '345459':{'in':[(.08,.8),(2.15,3.0),(4.75,5.7),(7.25,8.1)]}}
 L=dict(np.load(sys.argv[3])) if len(sys.argv)>3 else {'fin':.13,'fout':.13,'min':.13,'mout':.13}
-breaths('18631','w',250,{'in':float(L['fin']),'out':float(L['fout'])});breaths('202271','m',220,{'out':float(L['mout'])});breaths('345459','m',150,{'in':float(L['min'])})
+breaths('202271','m',220,{'out':float(L['mout'])});breaths('345459','m',150,{'in':float(L['min'])})
