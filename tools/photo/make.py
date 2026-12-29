@@ -19,6 +19,11 @@ save(np.asarray(Image.fromarray(np.stack([np.interp(x,np.linspace(0,1,6),C[:,i])
 # 트랙: 고무 알갱이가 박힌 실제 우레탄 바닥. 알갱이는 잘고 또렷하게, 넓은 얼룩은 없앤다
 t=lum(L('rubberized_track.jpg'))[...,None];d=(t-blur(t,3))[...,0];k=np.clip(d/d.std(),-3,3);k=np.where(k<0,k*1.25,k*.8)
 save(np.array([184,66,45])*(1+.095*k)[...,None],'track.jpg',82)
+# 첫 화면과 완료 화면의 큰 빨간 면: 같은 바닥을 가까이서 본 것. 왼쪽 위에서 빛이 들어 알갱이가 오돌토돌하게 도드라진다
+h=t-blur(t,9);h=blur(h,.9)[...,0];h=np.clip(h/h.std(),-2.6,2.6)
+e=(np.roll(h,(-1,-1),(0,1))-np.roll(h,(1,1),(0,1)));e=np.clip(-e/e.std(),-2.6,2.6) # 빛 받는 쪽은 밝고 반대쪽은 어둡다
+b=np.array([190,62,42])*(1+.10*e+.05*np.where(h<0,h*1.3,h*.7))[...,None]+np.array([26,20,16])*np.clip(e-1.5,0,1)[...,None]
+save(b,'rubber.jpg',80)
 # 흰 선: 반듯한 가장자리, 칠은 실제 트랙 선의 결
 r=L('running_track.jpg');y=int(r[400:640].mean((1,2)).argmax())+400;p=lum(r[y-4:y+4]).T;p=(p-p.mean())/p.std()
 W=10;q=np.asarray(Image.fromarray(np.clip(128+p*24,0,255).astype('u1')).resize((W,512),Image.LANCZOS)).astype(float)/128-1
