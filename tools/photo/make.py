@@ -20,9 +20,17 @@ save(np.asarray(Image.fromarray(np.stack([np.interp(x,np.linspace(0,1,6),C[:,i])
 t=lum(L('rubberized_track.jpg'))[...,None];d=(t-blur(t,3))[...,0];k=np.clip(d/d.std(),-3,3);k=np.where(k<0,k*1.25,k*.8)
 save(np.array([184,66,45])*(1+.095*k)[...,None],'track.jpg',82)
 # 첫 화면과 완료 화면의 큰 빨간 면: 같은 바닥을 가까이서 본 것. 왼쪽 위에서 빛이 들어 알갱이가 오돌토돌하게 도드라진다
-h=t-blur(t,9);h=blur(h,.9)[...,0];h=np.clip(h/h.std(),-2.6,2.6)
-e=(np.roll(h,(-1,-1),(0,1))-np.roll(h,(1,1),(0,1)));e=np.clip(-e/e.std(),-2.6,2.6) # 빛 받는 쪽은 밝고 반대쪽은 어둡다
-b=np.array([190,62,42])*(1+.10*e+.05*np.where(h<0,h*1.3,h*.7))[...,None]+np.array([26,20,16])*np.clip(e-1.5,0,1)[...,None]
+N=1024;K=112;rng=np.random.default_rng(5) # 한 변에 K 개씩 박힌 고무 알갱이. K 가 작을수록 알갱이가 굵다
+c=N/K;P=rng.uniform(-.05,1.05,(K,K,2));T=rng.normal(size=(K,K));Z=rng.uniform(.72,1.35,(K,K));wob=[blur(rng.normal(size=(N,N,1)),1.6)[...,0] for _ in'ab'];wob=[w/w.std()*1.1 for w in wob]
+yy,xx=np.mgrid[0:N,0:N].astype(float);yy,xx=yy+wob[0],xx+wob[1];gy,gx=np.floor(yy/c).astype(int),np.floor(xx/c).astype(int)
+d1=np.full((N,N),1e9);d2=d1.copy();tone=np.zeros((N,N))
+for a in range(-2,3):
+    for q in range(-2,3):
+        u,v=(gy+a)%K,(gx+q)%K;d=np.hypot((gy+a+P[u,v,0])*c-yy,(gx+q+P[u,v,1])*c-xx)*Z[u,v];n=d<d1;d2=np.where(n,d1,np.minimum(d2,d));tone=np.where(n,T[u,v],tone);d1=np.where(n,d,d1)
+top=np.clip((d2-d1)/(.62*c),0,1)**.6 # 알갱이 윗면은 도톰하고 사이는 패였다
+h=t-blur(t,9);h=blur(h,.9)[...,0];h=np.clip(h/h.std(),-2.4,2.4) # 실제 트랙 사진의 잔 결
+z=blur((top+.16*tone+.10*h)[...,None],.7)[...,0];e=np.roll(z,(-1,-1),(0,1))-np.roll(z,(1,1),(0,1));e=np.clip(e/e.std(),-2.4,2.4) # 왼쪽 위에서 드는 빛
+b=np.array([196,65,44])*(1+.085*e+.055*np.clip(tone,-2,2)+.035*h-.26*(1-top)**2)[...,None]+np.array([22,20,16])*np.clip(e-1.3,0,1)[...,None]
 save(b,'rubber.jpg',80)
 # 흰 선: 반듯한 가장자리, 칠은 실제 트랙 선의 결
 r=L('running_track.jpg');y=int(r[400:640].mean((1,2)).argmax())+400;p=lum(r[y-4:y+4]).T;p=(p-p.mean())/p.std()

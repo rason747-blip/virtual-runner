@@ -12,7 +12,7 @@ p{margin:0}.dim{color:var(--dim);font-size:14.5px;margin-top:12px}.foot{margin-t
 button{font:800 16px/1.2 var(--body);min-height:48px;padding:10px 0;border:0;border-radius:0;background:none;color:var(--ink);touch-action:manipulation}
 button:active:not(:disabled){opacity:.6}button:disabled{color:var(--dim);opacity:.55}:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 main{padding:0 var(--pad) 28px}#leadTop h2,#leadTop[hidden]+h2{margin-top:22px}#leadTop+h2{margin-top:26px}#leadTop .dim{margin-top:2px}
-.track{position:relative;background:var(--track)}header.track{background:linear-gradient(#c5402a00 40%,#8f281a59),url(rubber.jpg) 50% 0/512px var(--track);text-shadow:0 1px 3px #5a160a99;padding:max(20px,calc(env(safe-area-inset-top) + 8px)) var(--pad) 18px}header .dim,header h2{color:var(--ink)}
+.track{position:relative;background:var(--track)}header.track{background:linear-gradient(#c5402a00 40%,#8f281a59),url(rubber.jpg?v=2) 50% 0/512px var(--track);text-shadow:0 1px 3px #5a160a99;padding:max(20px,calc(env(safe-area-inset-top) + 8px)) var(--pad) 18px}header .dim,header h2{color:var(--ink)}
 /* 빌드업을 고르면 푸른 트랙이 오른쪽에서 밀려 들어와 빨간 트랙을 덮는다 */
 #setup header>:not(#skin):not(#sheet){position:relative}#skin.on~:not(#sheet){text-shadow:0 0 5px #062a50,0 1px 3px #062a50}#skin{position:absolute;inset:0;overflow:hidden;pointer-events:none}#skin::before{content:"";position:absolute;inset:0;background:linear-gradient(#06284a33,#06284a14 45%,#06284a40),url(blue.jpg?v=3) 50% 0/cover #196ab6;box-shadow:-10px 0 28px #0007;transform:translateX(calc(100% + 40px));transition:transform .55s cubic-bezier(.22,.8,.24,1)}#skin.on::before{transform:none}
 /* 고르기: 레인 선 위의 점이 고른 말 위로 달려간다 */
