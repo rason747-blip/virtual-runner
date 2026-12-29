@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=57">
+<link rel="stylesheet" href="style.css?v=58">
 </head><body>
 <section id="setup">
 <header class="track">
@@ -18,18 +18,6 @@
 <div id="pastBox" class="big" hidden><div><span id="pastT"></span><output id="pastP" class="num"></output></div></div>
 <p id="withT"></p>
 <button id="planB" hidden aria-label="페이스 그래프 크게 보기"><span id="mini"></span><b>그래프로 보고 조정하기</b></button>
-<div id="sheet" hidden><button id="sheetX" aria-label="닫기"></button><div id="pane" role="dialog" aria-label="페이스 그래프"><h2>페이스 그래프</h2>
-<div id="graph"></div>
-<div class="ends" id="bendB"><button data-e="-1">초반에 더 빨라지기</button><button data-e="1">후반에 더 빨라지기</button></div>
-<p id="planT"></p><p class="dim">점을 위아래로 끌어 보세요. 왼쪽은 시작, 오른쪽은 마지막 페이스, 가운데는 빨라지는 모양입니다.</p>
-<div class="two-b"><button id="undo">되돌리기</button><button id="sheetOk" class="go">확인</button></div></div></div>
-</header>
-<main>
-<div id="leadTop">
-<h2>많이 뒤처지면</h2>
-<div class="seg" data-k="lead" role="group" aria-label="많이 뒤처지면"><button data-v="hard">봐주지 않기</button><button data-v="soft">같이 가기</button></div>
-<p class="dim" id="leadT"></p>
-</div>
 <div id="repBox" hidden>
 <h2>몇 번 뛸까요</h2>
 <div class="step"><label><output id="reps" class="num"></output><input class="num" data-set="reps" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="횟수 직접 입력" hidden><b>번</b></label><div class="dial" data-of="reps"></div><div class="ends"><button data-r="-1" aria-label="한 번 줄이기">적게</button><button data-r="1" aria-label="한 번 늘리기">많이</button></div></div>
@@ -48,6 +36,18 @@
 <div class="seg" id="feelBox" data-k="feel" role="group" aria-label="오늘 컨디션"><button data-v="light">가볍게</button><button data-v="normal">보통</button><button data-v="long">길게</button></div>
 <div id="stepBox" hidden><h2>빨라지는 간격</h2><div class="seg" data-k="every" role="group" aria-label="빨라지는 간격"><button data-v="1">1 km마다</button><button data-v="2">2 km마다</button><button data-v="third">3등분</button></div></div>
 <p class="dim" id="byT"></p>
+<div id="sheet" hidden><button id="sheetX" aria-label="닫기"></button><div id="pane" role="dialog" aria-label="페이스 그래프"><h2>페이스 그래프</h2>
+<div id="graph"></div>
+<div class="ends" id="bendB"><button data-e="-1">초반에 더 빨라지기</button><button data-e="1">후반에 더 빨라지기</button></div>
+<p id="planT"></p><p class="dim">점을 위아래로 끌어 보세요. 왼쪽은 시작, 오른쪽은 마지막 페이스, 가운데는 빨라지는 모양입니다.</p>
+<div class="two-b"><button id="undo">되돌리기</button><button id="sheetOk" class="go">확인</button></div></div></div>
+</header>
+<main>
+<div id="leadTop">
+<h2>많이 뒤처지면</h2>
+<div class="seg" data-k="lead" role="group" aria-label="많이 뒤처지면"><button data-v="hard">봐주지 않기</button><button data-v="soft">같이 가기</button></div>
+<p class="dim" id="leadT"></p>
+</div>
 <div id="leadBox">
 <h2>승부 <small id="tally"></small></h2>
 <div class="seg" data-k="duel" role="group" aria-label="승부"><button data-v="on">가끔 걸기</button><button data-v="off">안 하기</button></div>
@@ -105,4 +105,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=57"></script><script src="game.js?v=57"></script><script src="buddy.js?v=57"></script><script src="sound.js?v=57"></script><script src="app.js?v=57"></script><script src="dial.js?v=57"></script></body></html>
+<script src="tracker.js?v=58"></script><script src="game.js?v=58"></script><script src="buddy.js?v=58"></script><script src="sound.js?v=58"></script><script src="app.js?v=58"></script><script src="dial.js?v=58"></script></body></html>

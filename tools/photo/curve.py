@@ -22,7 +22,7 @@ def look(M,u,v,foot): # 멀수록 뭉개진 그림에서 가져와 자글거리�
                 o[m]+=(T[j%n,i%n]*(1-p)*(1-r)+T[j%n,(i+1)%n]*p*(1-r)+T[(j+1)%n,i%n]*(1-p)*r+T[(j+1)%n,(i+1)%n]*p*r)*f[m]
     return o
 W,H,S=1000,2100,2;HI,F,TOP,END=5.2,None,7.5,54 # 눈높이(m), 맨 위와 맨 아래의 내려다보는 각도
-if GOLD:H,HI,TOP,END=1700,4.6,2.6,50
+if GOLD:H,HI,TOP,END=2100,4.6,2.6,59.5
 F=H/2/np.tan(np.radians((END-TOP)/2));P=np.radians((END+TOP)/2)
 y,x=np.mgrid[0:H*S,0:W*S]/S+.25;a=(x-W/2)/F;b=(y-H/2)/F
 dy=-np.sin(P)-b*np.cos(P);dz=np.cos(P)-b*np.sin(P);k=HI/-dy;X,Z=a*k,dz*k;px=k/F # 바닥 위의 자리(m)와 한 점의 크기
