@@ -1,5 +1,5 @@
 # HUTUBS(TU Berlin, CC BY 4.0, doi.org/10.14279/depositonce-8487) 측정값을 build.py 가 읽는 꼴로 바꾼다
-# 쓰는 법: python hutubs.py <pp46, pp62, pp88, pp94 의 *_HRIRs_measured.sofa 폴더>. prep.py 가 만든 all.npy(SADIE)에 더한다
+# 쓰는 법: python hutubs.py <pp11, pp22, pp24, pp27 의 *_HRIRs_measured.sofa 폴더>. prep.py 가 만든 all.npy(SADIE)에 더한다
 import sys,os,glob,numpy as np,h5py
 from prep import an,N
 def one(p):
@@ -17,4 +17,4 @@ def one(p):
         X.append((l,t))
     L=np.concatenate([np.stack([x[0] for x in X],1),L],1);D=np.concatenate([np.stack([x[1] for x in X],1),D],1);return os.path.basename(p).split('_')[0],(gz,np.array([-50,-40]+els),L,D)
 if __name__=='__main__':
-    R=np.load('all.npy',allow_pickle=True).item();S=dict(map(one,[f'{sys.argv[1]}/{k}_HRIRs_measured.sofa' for k in('pp88','pp94','pp62','pp46')]));np.save('all.npy',{'sadie':R['sadie'],**S},allow_pickle=True)
+    R=np.load('all.npy',allow_pickle=True).item();S=dict(map(one,[f'{sys.argv[1]}/{k}_HRIRs_measured.sofa' for k in('pp24','pp27','pp22','pp11')]));np.save('all.npy',{'sadie':R['sadie'],**S},allow_pickle=True)

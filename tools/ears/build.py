@@ -33,7 +33,7 @@ def tail(): # 멀리서 흩어져 돌아오는 아주 옅은 울림. 두 귀가 
     return o
 if __name__=='__main__':
     t=tail()
-    for k,s in enumerate(['sadie', 'pp88', 'pp94', 'pp62', 'pp46'],1):
+    for k,s in enumerate(['sadie', 'pp24', 'pp27', 'pp22', 'pp11'],1):
         T=table(s);v=np.concatenate([h.ravel() for r in T for h in r]);sc=np.abs(v).max()/32767
         b=struct.pack('<6i2f',0x32524145,P,TF,TH,len(t[0][0]),0,STEP,sc)+b''.join(np.stack([p,np.round(a*32767)],1).astype('<i2').tobytes() for p,a in t)+np.round(v/sc).astype('<i2').tobytes()
         open(F+f'friend/ears-{k}.bin','wb').write(b)
