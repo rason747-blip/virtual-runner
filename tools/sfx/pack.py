@@ -4,8 +4,8 @@ import sys,glob,json,numpy as np,soundfile as sf,librosa
 from scipy.signal import butter,sosfilt
 D,O=sys.argv[1:3];R=24000;r=np.random.default_rng(5);C=[]
 for i in range(6):
-    n=int(R*(.17+.03*(i%3)));x=sosfilt(butter(2,[900,4200],'band',fs=R,output='sos'),r.normal(size=n));t=np.linspace(0,1,n)
-    e=np.sin(np.pi*t**(.6+.12*(i%3)))**2*(1+.35*np.interp(t,np.linspace(0,1,9),r.normal(size=9)));x*=np.maximum(e,0);C.append(x*.06/np.sqrt((x**2).mean()))
+    n=int(R*(.17+.03*(i%3)));x=sosfilt(butter(2,[450,2600],'band',fs=R,output='sos'),r.normal(size=n));t=np.linspace(0,1,n)
+    e=np.sin(np.pi*t**(.6+.12*(i%3)))**2*(1+.35*np.interp(t,np.linspace(0,1,9),r.normal(size=9)));x*=np.maximum(e,0);C.append(x*.05/np.sqrt((x**2).mean()))
 out=[np.zeros(int(.1*R))];at=.1
 def put(xs):
     global at;pos=[]
