@@ -6,11 +6,11 @@ P,STEP,TF,TH=89,.12,224,480
 old=open(F+'ios/js/hrtf.bin','rb').read() if __import__('os').path.exists(F+'ios/js/hrtf.bin') else open('old.bin','rb').read();open('old.bin','wb').write(old)
 O=np.frombuffer(old,'<i2',offset=12).reshape(107,2,2,296)*struct.unpack('<f',old[8:12])[0]
 bandp=lambda h:sum((np.abs(np.fft.rfft(x,N))**2)[(f>200)&(f<8000)].mean() for x in h)
-KEEP,BAND,WF,WB,NEAR=.8,1,.3,.4,1 # 앞뒤 차이를 키우는 정도, 앞뒤 음 높이, 앞과 뒤에서 옆으로 벌어지는 정도
+KEEP,BAND,WB,NEAR,FROM,TO,END,FG=1,1,.4,1,0,5,.1,1.6 # 앞뒤 차이를 키우는 정도, 앞뒤 음 높이, 앞과 뒤에서 옆으로 벌어지는 정도
 bump=lambda c,w:np.exp(-.5*(np.log2(np.maximum(f,1)/c)/w)**2)
 FRONT=(2*bump(420,.45)+3.5*bump(4200,.5)-2*bump(1100,.4))/8.686;BACK=(3*bump(1150,.45)-4*bump(4200,.55)-1*bump(420,.4))/8.686 # 사람이 앞, 뒤로 느끼는 음 높이(Blauert)
-def side(g): # 뒤의 친구를 더 벌려 오른쪽 어깨 너머에 둔다. 앞을 정면으로 모으면 앞뒤가 더 헷갈린다(judge.py)
-    s=.8;fr=np.log1p(np.exp(g/s))*s;bk=np.log1p(np.exp(-g/s))*s;z=np.log(2)*s;return 1.1+WF*max(0,fr-z)+min(6,WB*max(0,bk-z))
+def side(g): # 앞의 친구는 정면으로 모이고, 뒤의 친구는 오른쪽 어깨 너머로 벌어진다. 화면(app.js)의 자리도 이 길을 따른다
+    s=.8;bk=np.log1p(np.exp(-g/s))*s;t=np.clip((g-FROM)/(TO-FROM),0,1);return 1.1-(1.1-END)*t*t*(3-2*t)+min(6,WB*max(0,bk-np.log(2)*s))
 ramp=np.clip(np.log2(np.maximum(f,1)/1500),0,1)
 def table(s): # 앞뒤 차이는 키우되, 자리마다의 크기는 키우기 전과 같게 둔다. 그래야 거리감이 어긋나지 않는다
     global KEEP,BAND
@@ -27,7 +27,7 @@ def shape(s):
         return o
     T=[];EQ=0*f
     for p in range(P):
-        g=.6*np.sinh((p-(P-1)/2)*STEP);w=side(g);row=[];q0=np.clip(g/NEAR,-1,1)*BAND;EQ=FRONT*max(0,q0)+BACK*max(0,-q0)
+        g=.6*np.sinh((p-(P-1)/2)*STEP);w=side(g);row=[];q0=np.clip(g/NEAR,-1,1)*BAND;EQ=FG*FRONT*max(0,q0)+BACK*max(0,-q0)
         for dx,y,n in((-.12,-.8,TF),(.12,-.8,TF),(0,0,TH)):
             x=w+dx;d=np.sqrt(x*x+y*y+g*g);d0=np.sqrt(w*w+y*y+g*g);az=np.degrees(np.arctan2(x,g));h=ir(az,np.degrees(np.arcsin(y/d)),0,n,d0/d)
             if y==0: q=np.sqrt(d*d+3.2**2);h=h+ir(az,-np.degrees(np.arcsin(3.2/q)),(q-d)/343*44100,n,.45*np.exp(-abs(g)/12)*d/q,3000) # 바닥에 튕긴 소리

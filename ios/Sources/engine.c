@@ -198,7 +198,7 @@ static void block(void) {
 #define GO(v, to, sec) v += ((to) - v) * (1 - expf(-B / (FA_RATE * (sec))))
   GO(near, gHeard, .1f); GO(gap, gGap, .15f); float W = gWarm, U = gHunt, V = gWin, Q = gCalm * (1 - U), P = gPass; a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
   float b0 = breath, c0 = cloth, t0 = talk, bus0 = bus * duck, le0 = lean, hl0 = headLean;
-  GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f : 1, talking ? .12f : .3f); GO(lean, (.6f + .2f * V) / (1 + a / 5), .1f); GO(headLean, (.5f + .25f * V) / (1 + a / 6), .1f);
+  GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f : 1, talking ? .12f : .3f); { float u = clampf(gap / 5, 0, 1), off = 1 - u * u * (3 - 2 * u); GO(lean, off * (.6f + .2f * V) / (1 + a / 5), .1f); GO(headLean, off * (.5f + .25f * V) / (1 + a / 6), .1f); } // 앞으로 갈수록 정면으로 모인다
   GO(toneDb, -7 * back, .1f); GO(dullDb, -6 * back, .1f); GO(lowHz, fmaxf(1100, 14000 / (1 + near / (12 + 6 * U))) * (1 - .4f * W * (1 - U)), .1f); GO(deepDb, 4 * W + (3 - 2 * W) * V, .1f);
   GO(breath, clampf((1.8f + 5.7f * U - gap) / (1.2f + 3 * U), 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / (gap < 0 ? 5 : 3.5f)) * (1 - .88f * Q) * (1 + .25f * P + .25f * V), .1f); GO(cloth, expf(-gap * gap / 2.5f) * (1 - .6f * Q) * (1 + 1.2f * P), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28) / (1 + fmaxf(0, fminf(a, 120) - 20) / 45), .1f);
   if (!on) next = .1 * FA_RATE;

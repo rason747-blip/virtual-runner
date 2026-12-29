@@ -268,7 +268,8 @@ function tick() {
   if (bud.metres) $('wrap').hidden = true;
   const w = watchRuns(t) && !demo ? watch.more : null, more = w ? [['상승 m', w.u], ['파워 W', w.w], ['칼로리', w.k]].filter(x => x[1] != null).map(x => [x[0], Math.round(x[1])]) : [];
   $('nums').innerHTML = [['페이스', pace(tr.pace())], ['거리 km', (mine / 1000).toFixed(2)], ['시간', clock(el)], ['심박수', beat ?? '-'], ['평균 페이스', pace(tr.average(t))], ['케이던스', c || '-'], ...more].map(x => `<div>${x[0]}<b>${x[1]}</b></div>`).join('');
-  const at = x => 50 + 40 * Math.tanh(x / 22); $('dotF').style.left = at(gap / 2) + '%'; $('dotM').style.left = at(-gap / 2) + '%'; $('run').classList.toggle('race', !scene && (bud.duel.racing || bud.reps?.phase === 'go'));
+  const u = Math.max(0, Math.min(1, gap / 5)), dot = $('dotF').style; dot.left = (60 + 24 * (1 - u * u * (3 - 2 * u))).toFixed(1) + '%'; dot.top = (gap > 0 ? 62 - 52 * (1 - Math.exp(-gap / 14)) : 62 + 28 * (1 - Math.exp(gap / 10))).toFixed(1) + '%'; // 위쪽이 앞. 소리와 같이 앞서면 정면, 뒤지면 오른쪽 뒤에 있다
+  $('run').classList.toggle('race', !scene && (bud.duel.racing || bud.reps?.phase === 'go'));
   const a = Math.abs(gap); $('where').textContent = a < 1.5 ? '바로 옆' : (gap > 0 ? '앞 ' : '뒤 ') + Math.round(a) + ' m';
   const R = bud.reps, togo = x => Math.max(0, Math.ceil((x - mine + R.from) / 10) * 10);
   const drill = !R || R.phase === 'end' ? '' : R.phase === 'warm' ? R.warm ? `몸풀기 ${togo(R.warm)} m 남음` : '곧 출발합니다' : R.phase === 'cue' ? '출발' : R.phase === 'go' ? `${R.i} / ${R.n}번, ${togo(R.dist)} m 남음` : R.phase === 'cool' ? `마무리 ${togo(R.cool)} m 남음` : `쉬기 ${R.pause ? `${Math.max(0, Math.ceil(R.pause - el + R.at))}초` : `${togo(R.rest)} m`}, ${R.left}번 남음`;
