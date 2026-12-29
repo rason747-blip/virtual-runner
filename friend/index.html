@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head><body>
 <section id="setup">
 <header class="track">
@@ -16,6 +16,12 @@
 <div id="paceBox" class="big"><div><span id="goalT">1km 페이스</span><output id="goal" class="num"></output><input class="num" data-set="goal" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="1km 페이스 직접 입력" hidden></div><div class="dial" data-of="goal"></div><div class="ends"><button data-g="5" aria-label="5초 느리게">느리게</button><button data-g="-5" aria-label="5초 빠르게">빠르게</button></div></div>
 <div id="pastBox" class="big" hidden><div><span id="pastT"></span><output id="pastP" class="num"></output></div></div>
 <p id="withT"></p>
+<button id="planB" hidden aria-label="페이스 그래프 크게 보기"><span id="mini"></span><b>그래프로 보고 조정하기</b></button>
+<div id="sheet" hidden><button id="sheetX" aria-label="닫기"></button><div id="pane" role="dialog" aria-label="페이스 그래프"><h2>페이스 그래프</h2>
+<div id="graph"></div>
+<div class="ends" id="bendB"><button data-e="-1">초반에 더 빨라지기</button><button data-e="1">후반에 더 빨라지기</button></div>
+<p id="planT"></p><p class="dim">점을 위아래로 끌어 보세요. 왼쪽은 시작, 오른쪽은 마지막 페이스, 가운데는 빨라지는 모양입니다.</p>
+<div class="two-b"><button id="undo">되돌리기</button><button id="sheetOk" class="go">확인</button></div></div></div>
 </header>
 <main>
 <div id="leadTop">
@@ -95,4 +101,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=29"></script><script src="game.js?v=29"></script><script src="buddy.js?v=29"></script><script src="sound.js?v=29"></script><script src="app.js?v=29"></script><script src="dial.js?v=29"></script></body></html>
+<script src="tracker.js?v=30"></script><script src="game.js?v=30"></script><script src="buddy.js?v=30"></script><script src="sound.js?v=30"></script><script src="app.js?v=30"></script><script src="dial.js?v=30"></script></body></html>

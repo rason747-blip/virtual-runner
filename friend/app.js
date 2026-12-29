@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, hr: 'off', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, slow: 0, every: '1', reps: 6, rep: '400', rest: '200', warm: 'on', cad: 180, age: 0 };
+const S = { goal: 330, len: 5, hr: 'off', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, slow: 0, every: '1', bend: 0, reps: 6, rep: '400', rest: '200', warm: 'on', cad: 180, age: 0 };
 try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; if (!(o.main >= 4)) delete o.hr; if (!(o.main >= 3)) { delete o.len; delete o.by; } delete o.ear; delete o.step; Object.assign(S, o); } catch {}
 S.main = 4; // 기본이 1: '봐주지 않기', 3: 거리 5km, 4: 심박수 '무시하기'로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
@@ -24,7 +24,7 @@ const HOW = {
 // 인터벌은 빠르게 뛰는 페이스를 따로 기억한다. S.goal 은 늘 지금 훈련의 페이스다
 const train = k => { if ((S.train === 'int') !== (k === 'int')) [S.goal, S.fast] = [S.fast || Math.max(180, S.goal - 30), S.goal]; S.train = k; if (k === 'build' && S.slow <= S.goal) S.slow = 0; };
 // 빌드업의 시작 페이스. 정한 적이 없으면(0) 마지막보다 40초 느리게 시작한다. 두 페이스가 엇갈리면 다른 쪽이 따라온다
-const climb = () => ({ slow: S.slow || Math.min(600, S.goal + 40), every: S.every === 'third' ? 'third' : +S.every });
+const climb = () => ({ slow: S.slow || Math.min(600, S.goal + 40), every: S.every === 'third' ? 'third' : +S.every, bend: S.bend });
 const setPace = (k, v) => { v = Math.max(180, Math.min(600, v)); if (S.train === 'build') { S.slow = climb().slow; if (k === 'goal') S.slow = Math.max(S.slow, v); else S.goal = Math.min(S.goal, v); } S[k] = v; };
 const aim = () => { if (S.train === 'int') return { metres: 0, reps: repSet() }; if (S.train === 'build') return { metres: S.len * 1000, build: climb() }; if (S.by === 'time') return { metres: 0, time: S.mins * 60 }; if (S.by === 'free') return { metres: 0 }; const f = S.by === 'feel' && feelPlan(runs(), S.feel, Date.now()); return f ? { metres: f.dare * 1000, least: f.least * 1000 } : { metres: S.len * 1000 }; };
 let feel = new Feel(), tr = null, bud = null, cad = null, fix = null, gpsId = null, demo = false, demoV = 0, lock = null, prev = 0, gap = 0, endAsk = 0, beats = 0, beatN = 0;
@@ -37,9 +37,26 @@ const wide = () => { $('len').style.width = Math.max(.6, $('len').value.replace(
 // 빌드업 계획을 두 줄로 보여 준다
 function buildSay() {
   const { list, len, step, time } = buildPlan(S.goal, climb(), S.len * 1000), n = list.length, all = Math.round(time / 10) * 10, h = Math.floor(all / 3600), m = Math.floor(all % 3600 / 60), s = all % 60, took = `모두 ${[h && h + '시간', (m || !h) && m + '분', !h && s && s + '초'].filter(Boolean).join(' ')}쯤 걸립니다.`;
-  if (n < 2) return `거리가 짧아 처음부터 ${pace(S.goal)}로 뜁니다.<br>${took}`; if (!step) return `시작과 마지막이 같아 같은 페이스로 뜁니다.<br>${took}`;
+  if (n < 2) return `거리가 짧아 처음부터 ${pace(S.goal)}로 뜁니다.<br>${took}`; if (S.goal === climb().slow) return `시작과 마지막이 같아 같은 페이스로 뜁니다.<br>${took}`;
   const by = Math.round(step), row = (n > 5 ? [...list.slice(0, 3), '…', list.at(-1)] : list).map(x => x === '…' ? x : pace(x)).join(' → ');
-  return `${row}<br>${S.every === 'third' ? `${+(len / 1000).toFixed(1)} km쯤마다` : `${S.every} km마다`} ${by === step ? '' : '약 '}${Math.max(1, by)}초씩 빨라지고, ${took}${step > 20 ? ' 한 번에 빨라지는 폭이 커서 조금 가파릅니다.' : ''}`;
+  return `${row}<br>${S.every === 'third' ? `${+(len / 1000).toFixed(1)} km쯤마다` : `${S.every} km마다`} ${S.bend ? `빨라지고, 폭은 ${S.bend > 0 ? '뒤로 갈수록 커집니다.' : '처음이 가장 큽니다.'}` : `${by === step ? '' : '약 '}${Math.max(1, by)}초씩 빨라지고,`} ${took}${step > 20.01 ? ' 한 번에 빨라지는 폭이 커서 조금 가파릅니다.' : ''}`;
+}
+// 페이스 그래프. 위로 갈수록 빠르다. 창이 열려 있는 동안에는 세로 눈금을 그대로 두어 끄는 만큼만 움직인다
+let view = null, kept = null;
+function draw(small) {
+  const b = climb(), M = S.len * 1000, { list, len } = buildPlan(S.goal, b, M), n = list.length, [hi, lo] = small ? [b.slow, S.goal] : view, W = small ? 340 : 390, L = small ? 0 : 22, H = small ? 46 : 214, top = small ? 3 : 40, low = small ? 40 : 176;
+  const X = m => +(L + (W - 2 * L) * m / M).toFixed(1), Y = p => +(low - (low - top) * (hi - p) / Math.max(1, hi - lo)).toFixed(1), end = i => i < n ? i * len : M, mid = i => (X(end(i)) + X(end(i + 1))) / 2;
+  let d = `M${X(0)} ${Y(list[0])}`; list.forEach((p, i) => { d += `${i ? `V${Y(p)}` : ''}H${X(end(i + 1))}`; }); const area = `<path d="${d}V${H}H${X(0)}Z" fill="${small ? 'rgba(0,0,0,.22)' : 'rgba(197,64,42,.55)'}"/><path d="${d}" fill="none" stroke="#ffd24a" stroke-width="${small ? 2.5 : 3}"/>`;
+  if (small) return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${area}</svg>`;
+  const at = [mid(0), (mid(0) + mid(n - 1)) / 2, mid(n - 1)], mP = buildAt(S.goal, b, .5), dots = [[at[0], b.slow], ...(n > 2 && b.slow > S.goal ? [[at[1], mP]] : []), [at[2], S.goal]];
+  const names = list.map((p, i) => n < 7 || i === 0 || i === n - 1 ? `<text x="${mid(i)}" y="${Y(p) - 17}" text-anchor="middle">${pace(p)}</text>` : '').join(''), marks = [...Array(n + 1).keys()].filter(i => n < 11 || i === 0 || i === n).map(i => `<text class="x" x="${X(end(i))}" y="${H - 8}" text-anchor="middle">${+(end(i) / 1000).toFixed(1)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H + 4}" data-px="${((low - top) / (hi - lo)).toFixed(4)}" data-n="${n}" data-slow="${b.slow}" data-goal="${S.goal}" data-bend="${S.bend}" role="img" aria-label="${pace(b.slow)}에서 ${pace(S.goal)}까지">${area.replaceAll(`V${H}`, `V${H - 26}`)}${names}${marks}${dots.map(([x, p]) => `<circle cx="${x}" cy="${Y(p)}" r="9" fill="#ffd24a" stroke="#14110e" stroke-width="3"/>`).join('')}</svg>`;
+}
+const sheet = on => { $('sheet').hidden = !on; view = null; if (on) kept = [S.slow, S.goal, S.bend]; ui(); };
+$('planB').onclick = () => sheet(true); $('sheetX').onclick = $('sheetOk').onclick = () => sheet(false); $('undo').onclick = () => { [S.slow, S.goal, S.bend] = kept; view = null; ui(); };
+function plot() {
+  const b = climb(), n = S.train === 'build' ? buildParts(b.every, S.len * 1000).n : 0; $('planB').hidden = n < 2; if (n < 2) { $('sheet').hidden = true; return; } $('mini').innerHTML = draw(true); if ($('sheet').hidden) return;
+  if (!view || b.slow > view[0] || S.goal < view[1]) view = [Math.max(b.slow, S.goal + 20) + 30, S.goal - 30]; $('graph').innerHTML = draw(false); $('planT').innerHTML = buildSay(); $('bendB').hidden = n < 3 || b.slow === S.goal; $('undo').disabled = String(kept) === String([S.slow, S.goal, S.bend]);
 }
 function ui() {
   $('goal').textContent = pace(S.goal); $('goal').classList.toggle('long', S.goal >= 600); if (document.activeElement !== $('len')) $('len').value = S.len; wide(); $('mins').textContent = S.mins; $('reps').textContent = S.reps; $('cad').textContent = S.cad; $('max').textContent = S.top;
@@ -53,7 +70,7 @@ function ui() {
   $('repT').textContent = `모두 ${+sum.toFixed(1)} km쯤입니다. 쉬는 동안 걷거나 서 있어도 됩니다.`;
   $('slow').textContent = pace(climb().slow); $('slow').classList.toggle('long', climb().slow >= 600);
   if (T === 'build') $('withT').innerHTML = buildSay(); else $('withT').textContent = T === 'int' ? `${S.rep >= 1000 ? S.rep / 1000 + ' km' : S.rep + ' m'}를 ${Math.floor(one / 60)}분 ${one % 60}초에 뜁니다.`.replace(" 0초", "") : w === 'me' ? '지난번 기록 그대로 뜁니다.' : w === 'rv' ? `${rv.n || '친구'}의 기록 그대로 뜁니다.` : !me ? '1 km 넘게 달리면 지난번의 나와 뛸 수 있습니다.' : !rv ? '친한 친구는 기록 링크를 받으면 켜집니다.' : '고른 페이스로 함께 뜁니다.';
-  const plan3 = feelPlan(runs(), S.feel, Date.now()); if (S.by === 'feel' && !plan3) { S.by = 'dist'; return ui(); } document.querySelector('[data-v=feel]').disabled = !plan3;
+  plot(); const plan3 = feelPlan(runs(), S.feel, Date.now()); if (S.by === 'feel' && !plan3) { S.by = 'dist'; return ui(); } document.querySelector('[data-v=feel]').disabled = !plan3;
   $('distBox').hidden = by() !== 'dist' || T === 'int'; $('timeBox').hidden = by() !== 'time'; $('feelBox').hidden = by() !== 'feel';
   $('byT').textContent = T === 'build' ? '빨라질 때 말로 알리지 않습니다.' : S.by === 'dist' ? plan3 ? '숫자를 두 번 누르면 직접 넣을 수 있습니다.' : '숫자를 두 번 누르면 직접 넣을 수 있습니다. 컨디션은 세 번쯤 달리면 켜집니다.' : S.by === 'free' ? '페이스만 맞춰 뛰고 2 km마다 거리를 알려 줍니다. 끝내고 싶을 때 종료하거나 "마지막 500 m"를 누르세요.' : S.by === 'time' ? '시간에 맞춰 마지막 500 m를 알려 줍니다.' : `${plan3.least} km만 뛰어도 성공, ${plan3.dare} km에 도전합니다. 최근 기록에 맞춘 거리입니다.`;
   const y = tally(); $('duelT').textContent = S.duel === 'on' && T === 'build' ? '마지막 500 m는 결승선까지 겨룹니다.' : S.duel === 'on' ? '10분 넘게 달리면 가끔 1분 승부를 걸고, 마지막 500 m는 결승선까지 겨룹니다. 심박수가 높거나 언덕, 밤에는 걸지 않습니다.' : '승부 없이 함께 뜁니다.'; $('tally').textContent = y.w + y.l ? `이번 달 ${y.w}승 ${y.l}패` : '';
@@ -69,8 +86,8 @@ function ui() {
 const fitText = $('fitT').textContent;
 $('setup').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset, k = b.parentNode.dataset.k;
-  if (d.g) setPace('goal', S.goal + +d.g); if (d.l) setPace('slow', climb().slow + +d.l); if (d.m) S.len = Math.max(.5, Math.min(100, Math.round((S.len + +d.m) * 100) / 100)); if (d.n) S.mins = Math.max(10, Math.min(300, S.mins + +d.n)); if (d.r) S.reps = Math.max(2, Math.min(30, S.reps + +d.r)); if (d.c) S.cad = Math.max(150, Math.min(210, S.cad + +d.c)); if (d.b) S.top = Math.max(140, Math.min(220, S.top + +d.b));
-  if (k === 'train') train(d.v); else if (k) S[k] = d.v; if (d.g || d.l || d.m || d.n || d.r || d.c || d.b || k) ui();
+  if (d.g) setPace('goal', S.goal + +d.g); if (d.l) setPace('slow', climb().slow + +d.l); if (d.e) S.bend = Math.max(-5, Math.min(5, S.bend + +d.e)); if (d.m) S.len = Math.max(.5, Math.min(100, Math.round((S.len + +d.m) * 100) / 100)); if (d.n) S.mins = Math.max(10, Math.min(300, S.mins + +d.n)); if (d.r) S.reps = Math.max(2, Math.min(30, S.reps + +d.r)); if (d.c) S.cad = Math.max(150, Math.min(210, S.cad + +d.c)); if (d.b) S.top = Math.max(140, Math.min(220, S.top + +d.b));
+  if (k === 'train') train(d.v); else if (k) S[k] = d.v; if (d.g || d.l || d.e || d.m || d.n || d.r || d.c || d.b || k) ui();
   if (k === 'fit') { $('fitT').textContent = fitText; snd.pass().catch(() => { $('fitT').textContent = '소리를 받지 못했습니다. 다시 누르세요.'; }); } else snd.stopPass();
 });
 // 숫자를 두 번 눌러 직접 넣은 값. 페이스는 530, 5'30, 5:30 모두 5분 30초로 읽는다

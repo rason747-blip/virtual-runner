@@ -28,8 +28,10 @@ class Duel {
 
 // 빌드업: 시작 페이스(slow)에서 끝나는 페이스(goal)까지 같은 폭으로 빨라진다. every 는 몇 km마다, 'third' 는 3등분. 짧은 자투리는 마지막 구간에 붙인다
 const buildParts = (every, metres) => every === 'third' ? { n: 3, len: metres / 3 } : { n: Math.max(1, Math.round(metres / every / 1000)), len: every * 1000 };
-const buildPace = (goal, { slow, every }, metres, d) => { const { n, len } = buildParts(every, metres), i = Math.min(n - 1, Math.max(0, Math.floor(d / len + 1e-9))); return n < 2 ? goal : Math.round(slow - (slow - goal) * i / (n - 1)); };
-const buildPlan = (goal, b, metres) => { const { n, len } = buildParts(b.every, metres), list = Array.from({ length: n }, (_, i) => buildPace(goal, b, metres, i * len)); return { list, len, step: n > 1 ? (b.slow - goal) / (n - 1) : 0, time: list.reduce((s, p, i) => s + p * (i < n - 1 ? len : metres - len * i) / 1000, 0) }; };
+// bend: -5 처음에 많이 빨라짐, 0 고르게, 5 뒤에서 많이 빨라짐
+const buildAt = (goal, { slow, bend = 0 }, x) => slow - (slow - goal) * x ** (2 ** (bend / 5));
+const buildPace = (goal, b, metres, d) => { const { n, len } = buildParts(b.every, metres), i = Math.min(n - 1, Math.max(0, Math.floor(d / len + 1e-9))); return n < 2 ? goal : Math.round(buildAt(goal, b, i / (n - 1))); };
+const buildPlan = (goal, b, metres) => { const { n, len } = buildParts(b.every, metres), list = Array.from({ length: n }, (_, i) => buildPace(goal, b, metres, i * len)); const by = list.slice(1).map((_, i) => buildAt(goal, b, i / (n - 1)) - buildAt(goal, b, (i + 1) / (n - 1))); return { list, len, step: Math.max(0, ...by), time: list.reduce((s, p, i) => s + p * (i < n - 1 ? len : metres - len * i) / 1000, 0) }; };
 
 // 인터벌. 빠르게 dist m, 천천히 rest m 를 n 번. 쉬는 동안에는 친구가 옆으로 돌아온다
 const REPS = { cue: 2.2, last: 3.1, standing: .6, extra: 60, slowest: 2.2 };

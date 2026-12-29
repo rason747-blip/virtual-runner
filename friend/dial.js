@@ -36,6 +36,19 @@
     if (Date.now() - d.last < 400) continue; if (Math.abs(d.e.scrollLeft - t * GAP) > 1) d.e.scrollTo({ left: t * GAP, behavior: d.at < 0 ? 'auto' : 'smooth' }); d.at = Math.round(t);
   } };
   setInterval(sync, 100); sync();
+  // 페이스 그래프의 점을 위아래로 끌기. 왼쪽 시작, 가운데 모양, 오른쪽 마지막
+  const graph = $('graph'), press = (q, n) => { while (n-- > 0) document.querySelector(q).click(); }; let g = null;
+  graph.addEventListener('pointerdown', e => {
+    const v = graph.querySelector('svg'); if (!v || g) return; const r = v.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, d = v.dataset, n = +d.n, flat = n < 3 || d.slow === d.goal, one = (344 / 390) / n / 2 + .06, a = Math.max(one, .3);
+    const kind = flat ? x < .5 ? 'slow' : 'goal' : x < a ? 'slow' : x > 1 - a ? 'goal' : 'bend'; g = { kind, y: e.clientY, px: +d.px * r.width / 390, slow: +d.slow, goal: +d.goal, from: +d[kind], at: +d[kind] }; graph.setPointerCapture(e.pointerId); if (app) app.postMessage(['tap', -1]);
+  });
+  graph.addEventListener('pointermove', e => {
+    if (!g) return; const up = (g.y - e.clientY) / g.px; let to;
+    if (g.kind === 'bend') { const f = Math.max(.25, Math.min(.71, .5 ** (2 ** (g.from / 5)) + up / (g.slow - g.goal))); to = Math.max(-5, Math.min(5, Math.round(5 * Math.log2(Math.log(f) / Math.log(.5))))); if (to === g.at) return; press(`[data-e="${to > g.at ? 1 : -1}"]`, Math.abs(to - g.at)); }
+    else { to = g.from - Math.round(Math.max(-30, Math.min(30, up)) / 5) * 5; to = Math.max(180, Math.min(600, g.kind === 'slow' ? Math.max(g.goal, to) : Math.min(g.slow, to))); const n = Math.round((to - g.at) / 5); if (!n) return; to = g.at + n * 5; press(`[data-${g.kind === 'slow' ? 'l' : 'g'}="${n > 0 ? 5 : -5}"]`, Math.abs(n)); }
+    g.at = to; const k = g.kind === 'bend' && !to ? 1 : 0; if (app) app.postMessage(['tap', k]); else navigator.vibrate?.(k ? 12 : 6);
+  });
+  for (const t of ['pointerup', 'pointercancel']) graph.addEventListener(t, () => { g = null; });
   // 숫자를 두 번 누르면 그 자리에서 직접 넣는다
   let was = null, when = 0; const twice = e => { const t = Date.now(), y = was === e && t - when < 420; was = y ? null : e; when = t; return y; };
   const open = (out, i) => {
