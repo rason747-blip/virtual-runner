@@ -45,12 +45,18 @@ near=np.abs(n-np.round(n))*1.22;cov=lambda d,half:np.clip((half-d+rough)/px+.5,0
 line=cov(near,LW/2)*(r>R0-.1)*(n<8.1) # 레인은 여덟 개
 for j,d in enumerate([212,206,199,193,226,232,219,186]): # 레인마다 어긋난 출발선
     line=np.maximum(line,cov(np.abs(np.radians(th-d))*r,LW/2)*(n>j)*(n<j+1))
-line=np.maximum(line,cov(np.abs(r-R0+.05),.09))
+line=np.maximum(line,np.where(r<R0-.05,1.,cov(np.abs(r-R0+.05),.09)))
 wear=far(cloud(512,14,14),X,Z,6.7)+.8*far(cloud(512,24,5),arc,r,5.3) # 많이 밟힌 곳일수록 칠이 벗겨졌다
 left=np.clip(.98-.13*np.clip(wear,-1,3)+.20*np.minimum(B,.6)+.17*G2-.24*np.clip(-G3-.6,0,1.4),.10,1) # 알갱이 틈으로 바닥이 비친다
 white=np.array([232,236,234])*(1-.035*np.clip(wear,-1,2)+.05*G1)[...,None]
 v=(.76*line*left)[...,None];col=col*(1-v)+white*v # 글자가 위에 놓이므로 선은 한 톤 낮춘다
-q=.5+.16*look(mips(turf),X/2.2,Z/2.2,px*1024/2.2)+.05*np.sign(np.sin((X+Z)*1.6));G=np.array([[30,66,16],[58,108,26],[92,150,38],[134,186,62]]);gr=np.stack([np.interp(q,np.linspace(0,1,4),G[:,i]) for i in range(3)],-1)
-m=np.clip((R0-.13-r)/px+.5,0,1)[...,None];col=col*(1-m)+gr*m
+# 잔디: 풀 다발마다 색이 다르고, 넓게는 볕에 바랜 곳과 짙은 곳이 섞인다. 깎은 자국은 아주 희미하게만
+T1=look(mips(turf),X/2.6,Z/2.6,px*600/2.6);T2=look(mips(cloud(1024,1.2,1.2)),Z/3.1+.4,X/3.1,px*700/3.1);tuft=far(cloud(512,2.2,2.2),X,Z,3.7);patch=far(cloud(512,30,30),X,Z,15.1)+.6*far(cloud(512,10,10),Z,X,8.3)
+mow=np.tanh(1.6*np.sin((X+Z)*1.6+.5*patch))
+q=np.clip(.47+.15*T1+.10*T2+.040*tuft+.040*patch+.020*mow+.10*sun,0,1);G=np.array([[26,62,18],[52,104,28],[86,148,40],[126,184,60],[168,210,96]])
+gr=np.stack([np.interp(q,np.linspace(0,1,5),G[:,i]) for i in range(3)],-1)
+dry=np.clip(.09*patch+.07*tuft+.09*T2-.07,0,.30)[...,None];gr=gr*(1-dry)+np.array([170,172,88])*(.75+.5*q)[...,None]*dry # 볕에 마른 풀
+m=np.clip((R0-.13-r+.012*tuft+.014*T2)/np.maximum(px,.012)+.5,0,1)[...,None];sh=np.exp(-np.maximum(R0-.13-r,0)/.10)[...,None]*.22;col=col*(1-m)+gr*(1-sh)*m # 풀이 테두리를 들쭉날쭉 덮는다
+col=255*(1-(1-np.clip(col*np.array([1.055,1.05,1.03]),0,255)/255)**1.07)+np.array([5,4,0])*np.clip(.5+sun,0,1)[...,None] # 화창한 여름 볕
 col=col.reshape(H,S,W,S,3).mean((1,3))
 Image.fromarray(np.clip(col,0,255).astype('u1')).save(O+'blue.jpg',quality=74,optimize=True,progressive=True)
