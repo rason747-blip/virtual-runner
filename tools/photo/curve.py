@@ -56,7 +56,7 @@ else:
 wear=far(cloud(512,14,14),X,Z,6.7)+.8*far(cloud(512,24,5),arc,r,5.3) # 많이 밟힌 곳일수록 칠이 벗겨졌다
 left=np.clip(.98-.13*np.clip(wear,-1,3)+.20*np.minimum(B,.6)+.17*G2-.24*np.clip(-G3-.6,0,1.4),.10,1) # 알갱이 틈으로 바닥이 비친다
 white=np.array([232,236,234])*(1-.035*np.clip(wear,-1,2)+.05*G1)[...,None]
-v=((.90 if GOLD else .76)*line*left)[...,None];col=col*(1-v)+white*v # 글자가 위에 놓이므로 선은 한 톤 낮춘다
+v=((.66 if GOLD else .76)*line*left)[...,None];col=col*(1-v)+white*v # 글자가 위에 놓이므로 선은 한 톤 낮춘다
 # 잔디: 풀 다발마다 색이 다르고, 넓게는 볕에 바랜 곳과 짙은 곳이 섞인다. 깎은 자국은 아주 희미하게만
 T1=look(mips(turf),X/2.6,Z/2.6,px*600/2.6);T2=look(mips(cloud(1024,1.2,1.2)),Z/3.1+.4,X/3.1,px*700/3.1);tuft=far(cloud(512,2.2,2.2),X,Z,3.7);patch=far(cloud(512,30,30),X,Z,15.1)+.6*far(cloud(512,10,10),Z,X,8.3)
 mow=np.tanh(1.6*np.sin((X+Z)*1.6+.5*patch))
