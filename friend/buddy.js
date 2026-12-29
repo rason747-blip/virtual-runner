@@ -313,7 +313,7 @@ class Buddy {
       say = r.step(t, dt, f, mine, speed, { still: this.mode === 'stop', tired: H.high, soft: f.soft });
     }
     this.gap += (f.d - mine - this.gap) * (1 - Math.exp(-Math.min(dt, 5) * .9)); this.cad = r.phase === 'go' ? this.pace : this.mode === 'stop' ? 0 : this.mode === 'walk' ? 112 : this.pace; this.heard = Math.abs(this.gap);
-    if (say) { if (!r.live) { k.goal = mine; k.end = 2; this.doneAt = t; this.doneGap = f.d - mine; } k.last = t; return { say }; }
+    if (say) { if (!r.live) { k.goal = mine; k.end = 2; this.doneAt = t; } if (say === 'repend') this.doneGap = f.d - mine; k.last = t; return { say }; }
     if (!this.hello) { this.hello = true; k.last = t; return { say: 'start' }; }
     if (r.phase === 'warm' && r.warm >= 400 && this.intro.length && t > 16 && t - k.last > 6) { k.last = t; return this.intro.shift(); }
     if (H.way >= 8 && r.phase !== 'cue' && !(r.phase === 'go' && mine - r.from > r.dist - 60) && t - k.last > 8 && t - k.hotSaid > 240) { k.hotSaid = k.last = t; return { say: 'heart' }; } // 빠르게 뛰면 심박수가 높은 것이 당연하므로 최대에 가까울 때만 말한다

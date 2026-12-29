@@ -3,7 +3,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head><body>
 <section id="setup">
 <header class="track">
@@ -33,9 +33,12 @@
 <h2>몇 번 뛸까요</h2>
 <div class="step"><label><output id="reps" class="num"></output><input class="num" data-set="reps" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="횟수 직접 입력" hidden><b>번</b></label><div class="dial" data-of="reps"></div><div class="ends"><button data-r="-1" aria-label="한 번 줄이기">적게</button><button data-r="1" aria-label="한 번 늘리기">많이</button></div></div>
 <h2>빠르게</h2><div class="seg" data-k="rep" role="group" aria-label="빠르게 뛸 거리"><button data-v="400">400 m</button><button data-v="800">800 m</button><button data-v="1000">1 km</button><button data-v="2000">2 km</button></div>
-<h2>사이에 천천히</h2><div class="seg" data-k="rest" role="group" aria-label="천천히 뛸 거리"><button data-v="200">200 m</button><button data-v="400">400 m</button><button data-v="600">600 m</button></div>
+<h2>사이에 쉬기</h2><div class="seg" data-k="restBy" role="group" aria-label="쉬는 방법"><button data-v="time">시간으로</button><button data-v="dist">거리로</button></div>
+<div class="seg" id="pauseBox" data-k="pause" role="group" aria-label="쉬는 시간"><button data-v="60">60초</button><button data-v="90">90초</button><button data-v="120">2분</button><button data-v="180">3분</button></div>
+<div class="seg" id="restBox" data-k="rest" role="group" aria-label="천천히 뛸 거리"><button data-v="200">200 m</button><button data-v="400">400 m</button><button data-v="600">600 m</button></div>
+<p class="dim" id="repT">쉬는 동안 걷거나 서 있어도 됩니다.</p>
 <h2>몸풀기</h2><div class="seg" data-k="warm" role="group" aria-label="몸풀기"><button data-v="on">1 km 함께</button><button data-v="off">바로 시작</button></div>
-<p class="dim" id="repT"></p>
+<h2>마무리 조깅</h2><div class="seg" data-k="cool" role="group" aria-label="마무리 조깅"><button data-v="on">1 km 함께</button><button data-v="off">없음</button></div>
 </div>
 <h2 id="byH">얼마나 달릴까요</h2>
 <div class="seg" id="byBox" data-k="by" role="group" aria-label="얼마나 달릴까요"><button data-v="dist">거리</button><button data-v="time">시간</button><button data-v="feel">컨디션</button><button data-v="free">자유</button></div>
@@ -101,4 +104,4 @@
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=30"></script><script src="game.js?v=30"></script><script src="buddy.js?v=30"></script><script src="sound.js?v=30"></script><script src="app.js?v=30"></script><script src="dial.js?v=30"></script></body></html>
+<script src="tracker.js?v=31"></script><script src="game.js?v=31"></script><script src="buddy.js?v=31"></script><script src="sound.js?v=31"></script><script src="app.js?v=31"></script><script src="dial.js?v=31"></script></body></html>

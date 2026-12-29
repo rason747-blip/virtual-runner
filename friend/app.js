@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), snd = new FriendSound();
 const pace = s => { if (s === null || s > 1800) return '-'; s = Math.round(s); return Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0') + '"'; };
 const clock = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
-const S = { goal: 330, len: 5, hr: 'off', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, slow: 0, every: '1', bend: 0, reps: 6, rep: '400', rest: '200', warm: 'on', cad: 180, age: 0 };
+const S = { goal: 330, len: 5, hr: 'off', top: 0, mode: 'run', lead: 'hard', voice: 'f', ear: 'both', fit: '1', with: 'pace', duel: 'on', by: '', mins: 30, feel: 'normal', train: 'pace', fast: 0, slow: 0, every: '1', bend: 0, reps: 6, rep: '400', rest: '200', restBy: 'time', pause: '90', warm: 'on', cool: 'on', cad: 180, age: 0 };
 try { const o = JSON.parse(localStorage.getItem('friend') || '{}'); if (!o.main) delete o.lead; if (!(o.main >= 4)) delete o.hr; if (!(o.main >= 3)) { delete o.len; delete o.by; } delete o.ear; delete o.step; Object.assign(S, o); } catch {}
 S.main = 4; // 기본이 1: '봐주지 않기', 3: 거리 5km, 4: 심박수 '무시하기'로 바뀌었다. 전에 저장된 선택은 한 번만 새 기본으로 바꾸고, 그 뒤에 고른 것은 지킨다
 // 휴대폰 안에만 저장하는 기록: runs 최근 달리기, duel 이번 달 전적, vow 다음 약속, rival 친한 친구의 기록
@@ -14,7 +14,7 @@ const PRAISE = { plong: '지금까지 중에 제일 멀리 뛰었어요.', pfast
 if (!S.top) S.top = S.max ? Math.min(220, Math.round(S.max / HEART.rest)) : 180; delete S.max; // 예전에 정한 쉬어 갈 심박수를 그대로 잇는다
 if (!S.by) S.by = S.len ? 'dist' : 'free'; S.len ||= 5;
 // 오늘 달릴 양: metres 목표 거리, least 이만큼이면 성공, time 목표 시간. 모두 없으면 달리면서 정한다
-const by = () => S.train === 'pace' ? S.by : 'dist', repSet = () => ({ n: S.reps, dist: +S.rep, rest: +S.rest, warm: S.warm === 'on' ? 1000 : 0 });
+const by = () => S.train === 'pace' ? S.by : 'dist', repSet = () => ({ n: S.reps, dist: +S.rep, rest: +S.rest, pause: S.restBy === 'time' ? +S.pause : 0, warm: S.warm === 'on' ? 1000 : 0, cool: S.cool === 'on' ? 1000 : 0 });
 // 훈련 설명: 어떤 방식인지, 친구가 무엇을 돕는지, 무엇이 좋아지는지
 const HOW = {
   pace: ['방식: 같은 속도로 끝까지 달립니다.', '친구: 목표 속도를 대신 지켜 줍니다. 발소리가 멀어지면 내가 느려진 것입니다.', '효과: 대회 페이스가 몸에 익습니다.'],
@@ -34,7 +34,12 @@ const holdOf = l => l?.cloud ? 15000 : 6000; // 인터넷을 거치는 시계 �
 const beatNow = t => watch.beat !== null && t - watch.beatAt < holdOf(watch.beatBy) + 2000 ? watch.beat : null, watchRuns = t => S.mode === 'virtual' && watch.speed !== null && t - watch.runAt < holdOf(watch.runBy);
 
 const wide = () => { $('len').style.width = Math.max(.6, $('len').value.replace('.', '').length * .45 + ($('len').value.includes('.') ? .24 : 0) + .1) + 'em'; }; // 숫자 길이만큼만 넓혀 가운데에 둔다
-// 빌드업 계획을 두 줄로 보여 준다
+// 인터벌과 빌드업 계획을 두 줄로 보여 준다
+const far = m => m >= 1000 ? +(m / 1000).toFixed(1) + ' km' : m + ' m', long = s => [s >= 60 && Math.floor(s / 60) + '분', s % 60 && s % 60 + '초'].filter(Boolean).join(' ');
+function repSay() {
+  const r = repSet(), gap = r.pause ? r.pause < 120 ? r.pause + '초' : long(r.pause) : `천천히 ${far(r.rest)}`;
+  return [r.warm && '몸풀기 1 km', `${far(r.dist)} ${r.n}번, 사이에 ${gap}`, r.cool && '마무리 1 km'].filter(Boolean).join(' → ') + `<br>${far(r.dist)}를 ${long(Math.round(S.goal * r.dist / 1000))}에, 모두 ${far(r.dist * r.n)}를 빠르게 뜁니다.`;
+}
 function buildSay() {
   const { list, len, step, time } = buildPlan(S.goal, climb(), S.len * 1000), n = list.length, all = Math.round(time / 10) * 10, h = Math.floor(all / 3600), m = Math.floor(all % 3600 / 60), s = all % 60, took = `모두 ${[h && h + '시간', (m || !h) && m + '분', !h && s && s + '초'].filter(Boolean).join(' ')}쯤 걸립니다.`;
   if (n < 2) return `거리가 짧아 처음부터 ${pace(S.goal)}로 뜁니다.<br>${took}`; if (S.goal === climb().slow) return `시작과 마지막이 같아 같은 페이스로 뜁니다.<br>${took}`;
@@ -66,10 +71,9 @@ function ui() {
   $('trainT').innerHTML = HOW[T].map(x => x.replace(/^(.+?): /, '<b>$1</b> ')).join('<br>');
   $('goalT').textContent = T === 'build' ? '마지막 페이스' : T === 'int' ? '빠르게 뛸 페이스' : '1km 페이스';
   const old = w === 'me' ? me : w === 'rv' ? rv : null; $('pastBox').hidden = !old; if (old) { $('pastP').textContent = pace(old.s / old.d * 1000); $('pastT').textContent = `${(old.d / 1000).toFixed(2)} km를 달린 평균 페이스`; }
-  const one = Math.round(S.goal * S.rep / 1000), sum = (repSet().warm + S.reps * S.rep + (S.reps - 1) * S.rest) / 1000;
-  $('repT').textContent = `모두 ${+sum.toFixed(1)} km쯤입니다. 쉬는 동안 걷거나 서 있어도 됩니다.`;
+  $('pauseBox').hidden = S.restBy !== 'time'; $('restBox').hidden = S.restBy === 'time';
   $('slow').textContent = pace(climb().slow); $('slow').classList.toggle('long', climb().slow >= 600);
-  if (T === 'build') $('withT').innerHTML = buildSay(); else $('withT').textContent = T === 'int' ? `${S.rep >= 1000 ? S.rep / 1000 + ' km' : S.rep + ' m'}를 ${Math.floor(one / 60)}분 ${one % 60}초에 뜁니다.`.replace(" 0초", "") : w === 'me' ? '지난번 기록 그대로 뜁니다.' : w === 'rv' ? `${rv.n || '친구'}의 기록 그대로 뜁니다.` : !me ? '1 km 넘게 달리면 지난번의 나와 뛸 수 있습니다.' : !rv ? '친한 친구는 기록 링크를 받으면 켜집니다.' : '고른 페이스로 함께 뜁니다.';
+  if (T !== 'pace') $('withT').innerHTML = T === 'build' ? buildSay() : repSay(); else $('withT').textContent = w === 'me' ? '지난번 기록 그대로 뜁니다.' : w === 'rv' ? `${rv.n || '친구'}의 기록 그대로 뜁니다.` : !me ? '1 km 넘게 달리면 지난번의 나와 뛸 수 있습니다.' : !rv ? '친한 친구는 기록 링크를 받으면 켜집니다.' : '고른 페이스로 함께 뜁니다.';
   plot(); const plan3 = feelPlan(runs(), S.feel, Date.now()); if (S.by === 'feel' && !plan3) { S.by = 'dist'; return ui(); } document.querySelector('[data-v=feel]').disabled = !plan3;
   $('distBox').hidden = by() !== 'dist' || T === 'int'; $('timeBox').hidden = by() !== 'time'; $('feelBox').hidden = by() !== 'feel';
   $('byT').textContent = T === 'build' ? '빨라질 때 말로 알리지 않습니다.' : S.by === 'dist' ? plan3 ? '숫자를 두 번 누르면 직접 넣을 수 있습니다.' : '숫자를 두 번 누르면 직접 넣을 수 있습니다. 컨디션은 세 번쯤 달리면 켜집니다.' : S.by === 'free' ? '페이스만 맞춰 뛰고 2 km마다 거리를 알려 줍니다. 끝내고 싶을 때 종료하거나 "마지막 500 m"를 누르세요.' : S.by === 'time' ? '시간에 맞춰 마지막 500 m를 알려 줍니다.' : `${plan3.least} km만 뛰어도 성공, ${plan3.dare} km에 도전합니다. 최근 기록에 맞춘 거리입니다.`;
@@ -267,7 +271,7 @@ function tick() {
   const at = x => 50 + 40 * Math.tanh(x / 22); $('dotF').style.left = at(gap / 2) + '%'; $('dotM').style.left = at(-gap / 2) + '%'; $('run').classList.toggle('race', !scene && (bud.duel.racing || bud.reps?.phase === 'go'));
   const a = Math.abs(gap); $('where').textContent = a < 1.5 ? '바로 옆' : (gap > 0 ? '앞 ' : '뒤 ') + Math.round(a) + ' m';
   const R = bud.reps, togo = x => Math.max(0, Math.ceil((x - mine + R.from) / 10) * 10);
-  const drill = !R || R.phase === 'end' ? '' : R.phase === 'warm' ? R.warm ? `몸풀기 ${togo(R.warm)} m 남음` : '곧 출발합니다' : R.phase === 'cue' ? '출발' : R.phase === 'go' ? `${R.i} / ${R.n}번, ${togo(R.dist)} m 남음` : `쉬기, ${R.left}번 남음`;
+  const drill = !R || R.phase === 'end' ? '' : R.phase === 'warm' ? R.warm ? `몸풀기 ${togo(R.warm)} m 남음` : '곧 출발합니다' : R.phase === 'cue' ? '출발' : R.phase === 'go' ? `${R.i} / ${R.n}번, ${togo(R.dist)} m 남음` : R.phase === 'cool' ? `마무리 ${togo(R.cool)} m 남음` : `쉬기 ${R.pause ? `${Math.max(0, Math.ceil(R.pause - el + R.at))}초` : `${togo(R.rest)} m`}, ${R.left}번 남음`;
   $('msg').textContent = auto ? ran ? '시계가 멈춰 있습니다' : '시계에서 시작을 누르면 함께 출발합니다' : !going ? handy ? '멈춤. 이어폰 버튼을 누르면 이어집니다' : '멈춤' : scene ? scene.off ? '끝났습니다. 한 번 더 누르면 다시 들려줍니다.' : scene.t : demo ? '상황을 골라 들을 수 있습니다'  : !tr.last || t - tr.last.t > (watchRuns(t) ? 15000 : 6000) ? '거리 신호를 기다리는 중' : watch.beat !== null && beat === null ? '심박수 신호가 끊겼습니다' : drill ? drill : bud.duel.racing ? bud.duel.phase === 'sprint' ? '결승선 승부' : `승부 ${Math.max(0, Math.ceil(DUEL.len - el + bud.duel.at))}초` : bud.metres && mine > bud.metres ? `보너스 ${((mine - bud.metres) / 1000).toFixed(2)} km` : bud.open && bud.metres ? `마무리까지 ${Math.ceil((bud.metres - mine) / 10) * 10} m` : bud.tired ? '편하게 달리는 중' : R ? '다 했습니다. 천천히 풀어 주세요.' : bud.mode === 'stop' ? '잠깐 멈춤' : bud.mode === 'walk' ? '같이 걷는 중' : !bud.past && fr.goal !== S.goal ? `지금 목표 ${pace(fr.goal)}` : '';
 }
 setInterval(tick, 250);

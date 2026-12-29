@@ -33,10 +33,10 @@ const buildAt = (goal, { slow, bend = 0 }, x) => slow - (slow - goal) * x ** (2 
 const buildPace = (goal, b, metres, d) => { const { n, len } = buildParts(b.every, metres), i = Math.min(n - 1, Math.max(0, Math.floor(d / len + 1e-9))); return n < 2 ? goal : Math.round(buildAt(goal, b, i / (n - 1))); };
 const buildPlan = (goal, b, metres) => { const { n, len } = buildParts(b.every, metres), list = Array.from({ length: n }, (_, i) => buildPace(goal, b, metres, i * len)); const by = list.slice(1).map((_, i) => buildAt(goal, b, i / (n - 1)) - buildAt(goal, b, (i + 1) / (n - 1))); return { list, len, step: Math.max(0, ...by), time: list.reduce((s, p, i) => s + p * (i < n - 1 ? len : metres - len * i) / 1000, 0) }; };
 
-// 인터벌. 빠르게 dist m, 천천히 rest m 를 n 번. 쉬는 동안에는 친구가 옆으로 돌아온다
+// 인터벌. 빠르게 dist m 를 n 번 뛰고 사이에 쉰다. pause(초)가 있으면 시간으로, 없으면 rest m 로 쉰다. warm 몸풀기 m, cool 마무리 m. 쉬는 동안에는 친구가 옆으로 돌아온다
 const REPS = { cue: 2.2, last: 3.1, standing: .6, extra: 60, slowest: 2.2 };
 class Reps {
-  constructor({ n = 6, dist = 400, rest = 200, warm = 0 } = {}) { this.n = n; this.dist = dist; this.rest = rest; this.warm = warm; this.phase = 'warm'; this.at = this.from = 0; this.i = 0; this.done = []; }
+  constructor({ n = 6, dist = 400, rest = 200, pause = 0, warm = 0, cool = 0 } = {}) { this.pause = pause; this.cool = cool; this.n = n; this.dist = dist; this.rest = rest; this.warm = warm; this.phase = 'warm'; this.at = this.from = 0; this.i = 0; this.done = []; }
   get live() { return this.phase !== 'end'; }
   get left() { return this.n - this.i; } // 지금 뛰는 것을 뺀 남은 횟수
   to(phase, t, mine) { this.phase = phase; this.at = t; this.from = mine; }
@@ -46,17 +46,18 @@ class Reps {
     if (this.phase === 'go') {
       const goal = 1000 / f.goal, v = goal + (this.v0 - goal) * Math.exp(-s / 1.5); f.d += (soft && gap > 6 ? Math.min(v, speed) : v) * dt; // 같이 가기면 6m 넘게는 앞서가지 않는다
       if (run < this.dist && s < this.dist / goal * REPS.slowest) return null;
-      this.done.push({ m: Math.round(run), s, gap }); if (this.i >= this.n) { this.to('end', t, mine); return 'repend'; } this.to('rest', t, mine); return 'represt';
+      this.done.push({ m: Math.round(run), s, gap }); if (this.i >= this.n) { this.to(this.cool ? 'cool' : 'end', t, mine); return 'repend'; } this.to('rest', t, mine); return 'represt';
     }
     // 앞이나 뒤로 벌어졌으면 다가와 옆에 선다
     f.d += Math.max(-3, speed + Math.max(-3.5, Math.min(2.5, (.7 - gap) * .3))) * (still && Math.abs(gap) < 2 ? 0 : dt);
     if (this.phase === 'warm') return t >= 8 && run >= this.warm ? go() : null;
-    if (this.phase === 'rest') return (run >= this.rest && s >= 20 || s >= this.rest * REPS.standing) && !(tired && s < this.rest * REPS.standing + REPS.extra) ? go() : null;
+    if (this.phase === 'cool') { if (run < this.cool) return null; this.to('end', t, mine); return 'done'; }
+    if (this.phase === 'rest') { const most = this.pause ? this.pause - REPS.cue : this.rest * REPS.standing; return (!this.pause && run >= this.rest && s >= 20 || s >= most) && !(tired && s < most + REPS.extra) ? go() : null; }
     if (s >= (this.left === 1 && this.n > 1 ? REPS.last : REPS.cue) && !still) { this.to('go', t, mine); this.i++; this.v0 = Math.min(speed, 1000 / f.goal); f.d = Math.max(mine - .5, Math.min(mine + 1.5, f.d)); } // 신호를 듣고 나란히 출발한다. 서 있으면 움직일 때까지 기다린다
     return null;
   }
   // 친구가 힘든 정도. 빠르게 뛰는 동안 차오르고, 쉬면서 가라앉는다
-  effort(t) { const s = t - this.at; return this.phase === 'go' ? Math.min(1, .5 + s / 60) : this.phase === 'rest' ? Math.max(0, .9 - s / 45) : this.phase === 'end' ? Math.max(0, .9 - s / 60) : 0; }
+  effort(t) { const s = t - this.at; return this.phase === 'go' ? Math.min(1, .5 + s / 60) : this.phase === 'rest' ? Math.max(0, .9 - s / 45) : this.phase === 'end' || this.phase === 'cool' ? Math.max(0, .9 - s / 60) : 0; }
 }
 
 // 거리를 소리의 느낌으로 바꾼다. 말이나 효과음 없이 발소리와 숨소리만으로 느끼게 한다
