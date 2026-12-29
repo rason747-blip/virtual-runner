@@ -52,9 +52,9 @@ final class Relay: NSObject, WKScriptMessageHandler {
 final class Screen: UIViewController, WKNavigationDelegate {
     private var web: WKWebView!, ready = false
     private lazy var brain = Brain(screen: self)
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
     override func viewDidLoad() {
-        super.viewDidLoad(); view.backgroundColor = UIColor(red: 0.08, green: 0.067, blue: 0.059, alpha: 1)
+        super.viewDidLoad(); view.backgroundColor = UIColor(red: 0.933, green: 0.941, blue: 0.984, alpha: 1)
         let c = WKWebViewConfiguration(), r = Relay(); r.to = self; c.setURLSchemeHandler(Files(), forURLScheme: "friend"); c.userContentController.add(r, name: "n")
         web = WKWebView(frame: view.bounds, configuration: c); web.autoresizingMask = [.flexibleWidth, .flexibleHeight]; web.isOpaque = false; web.backgroundColor = view.backgroundColor
         web.scrollView.contentInsetAdjustmentBehavior = .never; web.scrollView.showsVerticalScrollIndicator = false; web.scrollView.bounces = false; web.navigationDelegate = self; view.addSubview(web); load()
