@@ -196,11 +196,11 @@ static void block(void) {
   float steps[2][B] = { { 0 } }, wl[B] = { 0 }, wr[B] = { 0 }, l3[B], r3[B], voice[B] = { 0 }, said[B] = { 0 }, talking = 0, a, l1[B], r1[B], l2[B], r2[B]; int on = gOn, firm = gFirm, male = gMale, one = gOne;
   for (int i = 0; i < 12; i++) { int s = atomic_load_explicit(&words[i].state, memory_order_acquire); if (s == 2) atomic_store_explicit(&words[i].state, 3, memory_order_release); else if (s == 1) talking = 1; }
 #define GO(v, to, sec) v += ((to) - v) * (1 - expf(-B / (FA_RATE * (sec))))
-  GO(near, gHeard, .1f); GO(gap, gGap, .15f); float W = gWarm, U = gHunt, V = gWin, Q = gCalm * (1 - U), P = gPass; a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1), front = clampf(-z / 2, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
+  GO(near, gHeard, .1f); GO(gap, gGap, .15f); float W = gWarm, U = gHunt, V = gWin, Q = gCalm * (1 - U), P = gPass; a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
   float b0 = breath, c0 = cloth, t0 = talk, bus0 = bus * duck, le0 = lean, hl0 = headLean;
   GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f : 1, talking ? .12f : .3f); GO(lean, (.6f + .2f * V) / (1 + a / 5), .1f); GO(headLean, (.5f + .25f * V) / (1 + a / 6), .1f);
-  GO(toneDb, 2 * front - 9 * back, .1f); GO(dullDb, 2 * front - 8 * back, .1f); GO(lowHz, fmaxf(1100, 14000 / (1 + near / (12 + 6 * U))) * (1 - .4f * W * (1 - U)), .1f); GO(deepDb, 4 * W + (3 - 2 * W) * V, .1f);
-  GO(breath, clampf((2.5f + 5 * U - gap) / (1.2f + 3 * U), 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / 3.5f) * (1 - .88f * Q) * (1 + .25f * P + .25f * V), .1f); GO(cloth, expf(-gap * gap / 2.5f) * (1 - .6f * Q) * (1 + 1.2f * P), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28) / (1 + fmaxf(0, fminf(a, 120) - 20) / 45), .1f);
+  GO(toneDb, -7 * back, .1f); GO(dullDb, -6 * back, .1f); GO(lowHz, fmaxf(1100, 14000 / (1 + near / (12 + 6 * U))) * (1 - .4f * W * (1 - U)), .1f); GO(deepDb, 4 * W + (3 - 2 * W) * V, .1f);
+  GO(breath, clampf((1.8f + 5.7f * U - gap) / (1.2f + 3 * U), 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / (gap < 0 ? 5 : 3.5f)) * (1 - .88f * Q) * (1 + .25f * P + .25f * V), .1f); GO(cloth, expf(-gap * gap / 2.5f) * (1 - .6f * Q) * (1 + 1.2f * P), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(a, 40) / 28) / (1 + fmaxf(0, fminf(a, 120) - 20) / 45), .1f);
   if (!on) next = .1 * FA_RATE;
   while (on && next < B) { // 다음 발걸음
     int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = fmaxf(gEffort, .85f * U), bend = 1 + .06f * V * tanhf(gap), want = gHeard; sway = sway * .9f + (rnd() - .5f) * .09f; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다

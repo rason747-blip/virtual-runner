@@ -6,20 +6,28 @@ P,STEP,TF,TH=89,.12,224,480
 old=open(F+'ios/js/hrtf.bin','rb').read() if __import__('os').path.exists(F+'ios/js/hrtf.bin') else open('old.bin','rb').read();open('old.bin','wb').write(old)
 O=np.frombuffer(old,'<i2',offset=12).reshape(107,2,2,296)*struct.unpack('<f',old[8:12])[0]
 bandp=lambda h:sum((np.abs(np.fft.rfft(x,N))**2)[(f>200)&(f<8000)].mean() for x in h)
+KEEP,BAND,WF,WB,NEAR=.8,1,.3,.4,1 # 앞뒤 차이를 키우는 정도, 앞뒤 음 높이, 앞과 뒤에서 옆으로 벌어지는 정도
+bump=lambda c,w:np.exp(-.5*(np.log2(np.maximum(f,1)/c)/w)**2)
+FRONT=(2*bump(420,.45)+3.5*bump(4200,.5)-2*bump(1100,.4))/8.686;BACK=(3*bump(1150,.45)-4*bump(4200,.55)-1*bump(420,.4))/8.686 # 사람이 앞, 뒤로 느끼는 음 높이(Blauert)
+def side(g): # 뒤의 친구를 더 벌려 오른쪽 어깨 너머에 둔다. 앞을 정면으로 모으면 앞뒤가 더 헷갈린다(judge.py)
+    s=.8;fr=np.log1p(np.exp(g/s))*s;bk=np.log1p(np.exp(-g/s))*s;z=np.log(2)*s;return 1.1+WF*max(0,fr-z)+min(6,WB*max(0,bk-z))
 ramp=np.clip(np.log2(np.maximum(f,1)/1500),0,1)
-def table(s):
-    gz,els,L,D=R[s];M=(L+L[::-1])/2;d=L-M;L=M+d*(1+.25*ramp) # 앞과 뒤의 차이를 조금 키운다
+def table(s): # 앞뒤 차이는 키우되, 자리마다의 크기는 키우기 전과 같게 둔다. 그래야 거리감이 어긋나지 않는다
+    global KEEP,BAND
+    T=shape(s);k,b=KEEP,BAND;KEEP,BAND=.25,0;Z=shape(s);KEEP,BAND=k,b;up=lambda p:10**(2.4*np.clip(.6*np.sinh((p-(P-1)/2)*STEP)/1.2,0,1)/20);return [[h*np.sqrt(bandp(z)/bandp(h))*up(p) for h,z in zip(r,q)] for p,(r,q) in enumerate(zip(T,Z))] # 앞의 친구는 숨소리가 없는 만큼 조금 크게
+def shape(s):
+    gz,els,L,D=R[s];M=(L+L[::-1])/2;d=L-M;L=M+d*(1+KEEP*ramp) # 앞과 뒤의 차이를 조금 키운다
     def ir(az,el,delay,n,gain=1,lp=None):
         i=np.clip(az/(gz[1]-gz[0]),0,len(gz)-1.001);j=np.clip(np.interp(el,els,np.arange(len(els))),0,len(els)-1.001);a,b=int(i),int(j);u,v=i-a,j-b
         mix=lambda X:(1-u)*((1-v)*X[a,b]+v*X[a,b+1])+u*((1-v)*X[a+1,b]+v*X[a+1,b+1]);m,t=mix(L),mix(D);o=np.zeros((2,n))
         for e in(0,1):
-            k=np.fft.rfft(minph(np.exp(m[e]))*np.r_[np.ones(150),np.hanning(80)[40:],np.zeros(N-190)])*np.exp(-2j*np.pi*f/44100*(6+delay+(t if e==0 else 0)))
+            k=np.fft.rfft(minph(np.exp(m[e]+EQ))*np.r_[np.ones(150),np.hanning(80)[40:],np.zeros(N-190)])*np.exp(-2j*np.pi*f/44100*(6+delay+(t if e==0 else 0)))
             if lp: k*=1/(1+1j*f/lp)
             o[e]=np.fft.irfft(k,N)[:n]*gain
         return o
-    T=[]
+    T=[];EQ=0*f
     for p in range(P):
-        g=.6*np.sinh((p-(P-1)/2)*STEP);w=1.1+min(2,abs(g)*.2);row=[]
+        g=.6*np.sinh((p-(P-1)/2)*STEP);w=side(g);row=[];q0=np.clip(g/NEAR,-1,1)*BAND;EQ=FRONT*max(0,q0)+BACK*max(0,-q0)
         for dx,y,n in((-.12,-.8,TF),(.12,-.8,TF),(0,0,TH)):
             x=w+dx;d=np.sqrt(x*x+y*y+g*g);d0=np.sqrt(w*w+y*y+g*g);az=np.degrees(np.arctan2(x,g));h=ir(az,np.degrees(np.arcsin(y/d)),0,n,d0/d)
             if y==0: q=np.sqrt(d*d+3.2**2);h=h+ir(az,-np.degrees(np.arcsin(3.2/q)),(q-d)/343*44100,n,.45*np.exp(-abs(g)/12)*d/q,3000) # 바닥에 튕긴 소리

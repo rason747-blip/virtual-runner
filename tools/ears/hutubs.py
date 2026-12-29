@@ -18,3 +18,4 @@ def one(p):
     L=np.concatenate([np.stack([x[0] for x in X],1),L],1);D=np.concatenate([np.stack([x[1] for x in X],1),D],1);return os.path.basename(p).split('_')[0],(gz,np.array([-50,-40]+els),L,D)
 if __name__=='__main__':
     R=np.load('all.npy',allow_pickle=True).item();S=dict(map(one,[f'{sys.argv[1]}/{k}_HRIRs_measured.sofa' for k in('pp24','pp27','pp22','pp11')]));np.save('all.npy',{'sadie':R['sadie'],**S},allow_pickle=True)
+    if '--all' in sys.argv: np.save('hutd.npy',dict(map(one,sorted(glob.glob(sys.argv[1]+'/*.sofa')))),allow_pickle=True) # judge.py 가 쓰는 96명
