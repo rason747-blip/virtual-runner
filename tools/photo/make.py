@@ -16,9 +16,9 @@ g=lum(L('grass_ground.jpg'))[...,None];g=g-blur(g,7);g=np.clip(g[...,0]/g.std(),
 m=lum(L('grass_ground.jpg'))[...,None];m=(blur(m,30)-blur(m,160))[...,0];m=np.clip(m/m.std(),-2,2) # 은은한 얼룩은 조금만 남긴다
 x=np.clip(.46+.15*g+.02*np.maximum(m,-.5),0,1);C=np.array([[16,36,14],[32,62,24],[50,90,34],[70,116,46],[98,146,64],[136,176,92]])
 save(np.asarray(Image.fromarray(np.stack([np.interp(x,np.linspace(0,1,6),C[:,i]) for i in range(3)],-1).astype('u1')).resize((640,640),Image.LANCZOS)).astype(float),'grass.jpg',82)
-# 트랙: 고무 알갱이가 박힌 실제 우레탄 바닥. 알갱이는 잘고 또렷하게, 넓은 얼룩은 옅게
-t=lum(L('rubberized_track.jpg'))[...,None];d=(t-blur(t,3))[...,0];w=(blur(t,24)-blur(t,200))[...,0];k=np.clip(d/d.std(),-3,3);k=np.where(k<0,k*1.25,k*.8)
-save(np.array([184,66,45])*(1+.095*k+.018*np.clip(w/w.std(),-2,2))[...,None],'track.jpg',82)
+# 트랙: 고무 알갱이가 박힌 실제 우레탄 바닥. 알갱이는 잘고 또렷하게, 넓은 얼룩은 없앤다
+t=lum(L('rubberized_track.jpg'))[...,None];d=(t-blur(t,3))[...,0];k=np.clip(d/d.std(),-3,3);k=np.where(k<0,k*1.25,k*.8)
+save(np.array([184,66,45])*(1+.095*k)[...,None],'track.jpg',82)
 # 흰 선: 반듯한 가장자리, 칠은 실제 트랙 선의 결
 r=L('running_track.jpg');y=int(r[400:640].mean((1,2)).argmax())+400;p=lum(r[y-4:y+4]).T;p=(p-p.mean())/p.std()
 W=10;q=np.asarray(Image.fromarray(np.clip(128+p*24,0,255).astype('u1')).resize((W,512),Image.LANCZOS)).astype(float)/128-1

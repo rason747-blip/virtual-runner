@@ -36,6 +36,9 @@
     if (Date.now() - d.last < 400) continue; if (Math.abs(d.e.scrollLeft - t * GAP) > 1) d.e.scrollTo({ left: t * GAP, behavior: d.at < 0 ? 'auto' : 'smooth' }); d.at = Math.round(t);
   } };
   setInterval(sync, 100); sync();
+  // 달리면 바닥이 뒤로 흐른다. 멈추면 멈춘다. 움직임을 줄이도록 해 둔 휴대폰에서는 움직이지 않는다
+  const lane = $('lane'), flow = calm.matches ? null : $('ground').animate?.([{ transform: 'translateY(0)' }, { transform: 'translateY(720px)' }], { duration: 9000, iterations: Infinity });
+  if (flow) { const go = () => { const v = +lane.dataset.v || 0; if (v < .3) flow.pause(); else { flow.updatePlaybackRate(v / 3); if (flow.playState !== 'running') flow.play(); } lane.classList.toggle('go', v >= .3); }; new MutationObserver(go).observe(lane, { attributes: true, attributeFilter: ['data-v'] }); go(); }
   // 페이스 그래프의 점을 위아래로 끌기. 왼쪽 시작, 가운데 모양, 오른쪽 마지막
   const graph = $('graph'), press = (q, n) => { while (n-- > 0) document.querySelector(q).click(); }; let g = null;
   graph.addEventListener('pointerdown', e => {
