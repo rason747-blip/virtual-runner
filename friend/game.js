@@ -64,9 +64,11 @@ class Reps {
 //   warm 발맞춤: 옆에 붙어 있을수록 발소리가 깊고 따뜻해진다(4분에 걸쳐 차고, 떨어지면 15초쯤에 식는다)
 //   calm 고요: 2분 반 동안 변화 없이 잘 맞으면 숨소리가 잦아든다. 150초 쉬고 60초 돌아오기를 되풀이하고, 무슨 일이 생기면 바로 살아난다
 //   pass 추월: 앞뒤가 바뀔 때 귀 옆을 한 번에 스쳐 지나간다. at 은 소리로 들려줄 자리로, 실제와 많아야 3m 남짓 다르고 곧 같아진다
-const FEEL = { warm: 240, cool: 5, calm: 150, rest: 150, back: 60, sweep: 1.8, edge: .9, wide: 1.9 };
+//   hunt 쫓는 맛: 앞선 친구와 거리가 줄고 있을 때 차오른다(14m 안). 제친 뒤에도 잠시 남아 친구가 등 뒤에서 버틴다
+//   win 제치는 순간: 내가 앞지를 때만 바람이 앞에서 뒤로 귀를 스친다. 추월당할 때는 없다
+const FEEL = { reach: 14, proud: 7, warm: 240, cool: 5, calm: 150, rest: 150, back: 60, sweep: 1.8, edge: .9, wide: 1.9 };
 class Feel {
-  constructor() { this.warm = this.calm = this.pass = this.still = this.side = this.off = this.sweep = 0; this.base = null; this.at = 0; this.last = 99; }
+  constructor() { this.warm = this.calm = this.pass = this.still = this.side = this.off = this.sweep = this.hunt = this.win = this.proud = 0; this.base = this.lag = null; this.at = 0; this.last = 99; }
   // fast: 미리 듣기에서 줄여 들려줄 때의 배속, busy: 승부처럼 숨소리가 있어야 하는 때
   step(dt, gap, { run = true, busy = false, fast = 1 } = {}) {
     const s = Math.min(dt, 1), q = s * fast, near = run && Math.abs(gap) < 3; this.base ??= gap; this.last += q;
@@ -82,6 +84,9 @@ class Feel {
       const hold = this.side && this.last > 20 && gap * this.side < FEEL.edge ? this.side * FEEL.edge - gap : 0; // 넘어가기 전까지는 어깨 바로 앞이나 뒤에 둔다
       this.off += (hold - this.off) * (1 - Math.exp(-s / (Math.abs(hold) > Math.abs(this.off) ? .5 : 6))); if (Math.abs(this.off) < .02) this.off = 0; this.at = gap + this.off;
     }
+    this.lag ??= gap; this.behind = Math.max(gap, (this.behind ?? gap) + (gap - (this.behind ?? gap)) * (1 - Math.exp(-q / 60))); this.lag += (gap - this.lag) * (1 - Math.exp(-s / 5)); this.win = this.sweep && this.to < 0 ? this.pass : 0; this.proud = !run ? 0 : this.win ? 1 : this.proud * Math.exp(-s / FEEL.proud);
+    const lim = x => Math.max(0, Math.min(1, x)), close = run && gap > 0 ? lim((FEEL.reach - gap) / 10) * lim((this.lag - gap) / .5) * lim((this.behind - 2) / 1.5) : 0, want = Math.max(close, gap < 0 || this.win ? this.proud : 0); // 0.1 m/s 로만 줄어도 다 느껴진다. 나란히 뛰다 흔들리는 것은 쫓는 것이 아니다
+    this.hunt += (want - this.hunt) * (1 - Math.exp(-s / (want > this.hunt ? 1.5 : 3))); if (this.hunt < .001) this.hunt = 0;
     return this;
   }
 }

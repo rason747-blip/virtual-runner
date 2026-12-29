@@ -51,7 +51,7 @@ var window = globalThis, APP = {}; // APP: 앱이 부르는 함수들
   };
   let lastTalk = false;
   const alive = () => !!byId.run && !byId.run.hidden;
-  const sound = () => { const s = APP.snd, k = !keyOn.pause ? 0 : navigator.mediaSession.playbackState === 'paused' ? 2 : 1; if (k !== knob) N.remote(knob = k); if (!s) return; N.sound(s.gap, s.cad || 0, s.effort, s.on, s.quiet, s.firm, s.ear === 'one', s.voice === 'm', alive() || !!s.passing, s.heard ?? Math.abs(s.gap), s.warm, s.calm, s.brush); };
+  const sound = () => { const s = APP.snd, k = !keyOn.pause ? 0 : navigator.mediaSession.playbackState === 'paused' ? 2 : 1; if (k !== knob) N.remote(knob = k); if (!s) return; N.sound(s.gap, s.cad || 0, s.effort, s.on, s.quiet, s.firm, s.ear === 'one', s.voice === 'm', alive() || !!s.passing, s.heard ?? Math.abs(s.gap), s.warm, s.calm, s.brush, s.hunt, s.win); };
   const run = f => (...a) => { try { f(...a); } catch (e) { N.log('오류 ' + e + ' ' + (e.stack || '')); } sound(); Promise.resolve().then(() => Promise.resolve()).then(flush); };
   Object.assign(APP, {
     tree: tx => { const first = !nodes.length; if (first) { nodes = JSON.parse(tx).map((n, i) => new El(i, n)); for (const n of nodes) if (n.id) byId[n.id] = n; } return first; },

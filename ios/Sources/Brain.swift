@@ -58,10 +58,10 @@ final class Brain: NSObject, CLLocationManagerDelegate {
         let say: @convention(block) (Int32, Double, Double, Double) -> Bool = { s, a, l, d in fa_say(s, Float(a), Float(l), Float(d)) != 0 }
         let hush: @convention(block) () -> Void = { fa_hush() }
         let talking: @convention(block) () -> Bool = { fa_talking() != 0 }
-        // 값이 여러 개라 배열로 받는다: gap cad effort on quiet firm one male alive heard warm calm pass
+        // 값이 여러 개라 배열로 받는다: gap cad effort on quiet firm one male alive heard warm calm pass hunt win
         let set: @convention(block) () -> Void = { [weak self] in
-            let a = (JSContext.currentArguments() as? [JSValue]) ?? []; guard a.count == 13 else { return }; let b = { (i: Int) -> Int32 in a[i].toBool() ? 1 : 0 }
-            fa_set(Float(a[0].toDouble()), Float(a[1].toDouble()), Float(a[2].toDouble()), b(3), b(4), b(5), b(6), b(7), Float(a[9].toDouble()), Float(a[10].toDouble()), Float(a[11].toDouble()), Float(a[12].toDouble())); self?.sound.keep(a[8].toBool())
+            let a = (JSContext.currentArguments() as? [JSValue]) ?? []; guard a.count == 15 else { return }; let b = { (i: Int) -> Int32 in a[i].toBool() ? 1 : 0 }
+            fa_set(Float(a[0].toDouble()), Float(a[1].toDouble()), Float(a[2].toDouble()), b(3), b(4), b(5), b(6), b(7), Float(a[9].toDouble()), Float(a[10].toDouble()), Float(a[11].toDouble()), Float(a[12].toDouble()), Float(a[13].toDouble()), Float(a[14].toDouble())); self?.sound.keep(a[8].toBool())
         }
         let remote: @convention(block) (Int32) -> Void = { [weak self] k in self?.sound.remote(Int(k)) }; sound.pressed = { [weak self] in self?.call("press", []) }; put("remote", unsafeBitCast(remote, to: AnyObject.self))
         let log: @convention(block) (String) -> Void = { [weak self] s in self?.log(s) }
