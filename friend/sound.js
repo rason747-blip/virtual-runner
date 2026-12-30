@@ -1,6 +1,7 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '8', NEW = { 'sfx.mp3': '20', 'sounds.json': '20', 'f.mp3': '9', 'm.mp3': '9', 'shout.json': '10', 'shout-m.mp3': '10', 'shout-f.mp3': '10', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '10', 'lead-f.mp3': '10', 'lead-m.mp3': '10', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
+const VER = '8', NEW = { 'sfx.mp3': '20', 'sounds.json': '21', 'f.mp3': '9', 'm.mp3': '9', 'shout.json': '10', 'shout-m.mp3': '10', 'shout-f.mp3': '10', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '10', 'lead-f.mp3': '10', 'lead-m.mp3': '10', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
 const GUST = 1.2; // 바람의 크기
+const LAND = .035; // 발소리 녹음에서 발이 땅에 닿는 순간(초)
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
 // 귀 울림 표(ears-N.bin). 친구가 지나는 길의 자리마다 왼발, 오른발, 머리에서 두 귀까지의 울림이 들어 있다. 아이폰 앱도 같은 표를 쓴다
 class Ears {
@@ -26,7 +27,7 @@ class Spot {
   drop(x) { this.in.disconnect(x.g); x.g.disconnect(); x.c.disconnect(); }
 }
 class FriendSound {
-  constructor() { this.gap = 3; this.heard = null; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 180; this.effort = 0; this.foot = 0; this.puff = 0; this.exhale = 1; this.hard = false; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; this.files = {}; this.buf = {}; this.quiet = false; this.firm = false; this.fit = '1'; this.warm = this.calm = this.brush = this.hunt = this.win = 0; this.at = this.atV = 3; this.level = 1; this.other = false; this.far = 0; this.sway = 0; this.walk = this.turn = null; this.left = 0; this.lag = .04; }
+  constructor() { this.gap = 3; this.heard = null; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 180; this.effort = 0; this.foot = 0; this.puff = 0; this.exhale = 1; this.hard = false; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; this.files = {}; this.buf = {}; this.quiet = false; this.firm = false; this.fit = '1'; this.warm = this.calm = this.brush = this.hunt = this.win = 0; this.at = this.atV = 3; this.level = 1; this.other = false; this.far = 0; this.sway = 0; this.walk = this.turn = null; this.left = 0; }
   // 반대쪽 귀만 줄인다. 두 귀 소리를 섞지 않아야 귀에 닿는 시간 차이(바이노럴)가 산다. v: -1 왼쪽 ~ 1 오른쪽
   sides() {
     const ac = this.ac, s = ac.createChannelSplitter(2), m = ac.createChannelMerger(2), l = ac.createGain(), r = ac.createGain();
@@ -85,7 +86,7 @@ class FriendSound {
     this.place(); if (!this.on || !this.ready) return; if (this.nextStep < now - .3) this.nextStep = now + .05;
     while (this.nextStep < now + .16) {
       const t = this.nextStep, still = !this.cad, H = this.hunt, V = this.win, E = Math.max(this.effort, .85 * H), W = this.warm, P = this.brush, R = Math.random;
-      this.sway = this.sway * .9 + (R() - .5) * .06; this.lag = Math.max(0, Math.min(.09, this.lag + (R() - .5) * .03)); // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다
+      this.sway = this.sway * .9 + (R() - .5) * .06; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다
       const N = this.other, l = this.level * (this.firm ? c4(this.foot) : 1 + this.sway) * (1 + .12 * V) / Math.pow(1 + (this.heard ?? Math.abs(this.gap)) / (5 + 3 * H), 1), left = this.foot % 2, iv = still ? .85 : 60 / this.cad, low = this.feet[left].low, bend = 1 + .06 * V * Math.tanh(this.at); // 다가올 때 높고 지나가면 낮다
       if (!still) { // 멈춰 서 있을 때는 숨소리만 낸다
       // 진짜로 달린 녹음을 걸음 순서 그대로 이어 쓴다. 이따금 다른 자리로 건너뛰되 왼발과 오른발은 지킨다
@@ -99,8 +100,8 @@ class FriendSound {
       const puff = ++this.puff >= (still ? 2 : 3); if (puff) { this.puff = 0; this.exhale ^= 1; } // 세 걸음 들숨, 세 걸음 날숨. 듣는 사람의 호흡이 끌려가지 않게 힘들 때도 박자는 같다
       if (puff && !(this.talking && (!N || this.hailing))) { const c = this.exhale, k = c ? 'out' : 'in', B = this.map.breath[N ? this.voice === 'f' ? 'm' : 'f' : this.voice][k]; // 다음 사람은 다른 목소리의 숨과 조금 더 묵직한 발소리를 낸다
         const h = B.length / 2, g = ac.createGain(); g.connect(this.breath); this.last = { g, in: !c, end: 0 }; // 앞의 절반은 편한 숨, 뒤의 절반은 조금 찬 숨
-        if (c || this.turn === null) this.turn = (this.turn ?? Math.floor(R() * h)) + (R() < .2 ? 2 : 1); // 한 사람이 이어 쉰 날숨과 들숨을 짝지어 쓴다. 디딤과 자로 잰 듯 겹치지 않게 조금씩 늦춘다
-        const z = B[this.turn % h + (this.hard ? h : 0)]; this.last.end = t + this.lag + z[1]; this.clip(this.buf.sfx, z, t + this.lag, .5 * (1 + .5 * E) * (.92 + R() * .16), .985 + R() * .03, g); }
+        if (c || this.turn === null) this.turn = (this.turn ?? Math.floor(R() * h)) + (R() < .2 ? 2 : 1); // 한 사람이 이어 쉰 날숨과 들숨을 짝지어 쓴다. 녹음마다 숨이 들리기 시작하는 때가 달라서, 그 순간이 발이 닿는 순간과 겹치도록 조금 먼저 튼다
+        const z = B[this.turn % h + (this.hard ? h : 0)], b = Math.max(now, t + LAND - z[2]); this.last.end = b + z[1]; this.clip(this.buf.sfx, z, b, .5 * (1 + .5 * E) * (.92 + R() * .16), .985 + R() * .03, g); }
       this.foot++; this.nextStep += iv * (1 + (this.firm ? 0 : (R() - .5) * .022));
     }
   }
