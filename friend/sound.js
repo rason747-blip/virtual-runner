@@ -6,7 +6,6 @@ const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마
 class Ears {
   constructor(ac, b) {
     const [, P, TF, TH, n] = new Int32Array(b, 0, 6), [step, scale] = new Float32Array(b, 24, 2), v = new Int16Array(b, 32); Object.assign(this, { ac, P, T: [TF, TF, TH], step, scale, v, from: 4 * n, row: 4 * TF + 2 * TH, kept: new Map() });
-    const w = this.wet = ac.createBuffer(2, Math.ceil(.16 * ac.sampleRate), ac.sampleRate); for (let e = 0; e < 2; e++) { const d = w.getChannelData(e); for (let i = 0; i < n; i++) d[Math.round(v[2 * (e * n + i)] * ac.sampleRate / 44100)] += v[2 * (e * n + i) + 1] / 32767; }
   }
   at(gap) { return Math.max(0, Math.min(this.P - 1.001, Math.asinh(gap / .6) / this.step + (this.P - 1) / 2)); }
   buffer(kind, i) {
@@ -46,13 +45,10 @@ class FriendSound {
     this.bob = G(); this.bob.connect(this.tone); this.breath.connect(this.bob); this.bobV = G(); // 발이 닿을 때마다 숨과 말이 함께 살짝 출렁인다. 한 몸에서 나는 소리로 들리게 한다
     // 제치는 순간의 바람. 친구와 같은 자리에서 앞에서 뒤로 스친다
     const nb = ac.createBuffer(1, 2 * ac.sampleRate, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true; this.wind = F('bandpass', 400); this.wind.Q.value = .7; this.gust = G(); this.gust.gain.value = 0; ns.connect(this.wind); this.wind.connect(this.gust); this.gust.connect(this.tone); ns.start();
-    // 멀리서 외치는 목소리: 낮은 소리는 흩어지고, 힘준 소리가 남고, 메아리가 늦게 따라온다
+    // 멀리서 외치는 목소리: 낮은 소리는 흩어지고 힘준 소리가 남는다. 메아리는 넣지 않는다
     this.talk = G(); this.thin = F('highpass', 80); this.edge = F('peaking', 2200); this.edge.Q.value = .8; this.air = F('lowpass', 14000); this.talk.connect(this.bobV); this.bobV.connect(this.thin); this.thin.connect(this.edge); this.edge.connect(this.air); this.toneV = F('highshelf', 3500); this.air.connect(this.toneV);
     this.hey = G(); this.hey.connect(this.bob); // 다음 사람의 말은 그 사람의 자리에서 들린다
     this.head = new Spot(ac, 2); this.head.out.connect(this.headLean.in); this.headV = new Spot(ac, 2); this.leanV = this.sides(); this.leanV.out.connect(this.out); this.headV.out.connect(this.leanV.in); // 친구의 말은 따로 놓는다. 다음 사람이 옆에 있어도 친구는 저 앞에서 외친다
-    // 옅은 바깥 울림. 멀어질수록 곧장 오는 소리보다 덜 줄어 거리가 느껴진다
-    this.wetFeet = G(); this.wetHead = G(); this.wetFeet.gain.value = this.wetHead.gain.value = 0; const hp = F('highpass', 300), lp = F('lowpass', 4000); this.wet = ac.createConvolver(); this.wet.normalize = false; this.wetFeet.connect(hp); this.wetHead.connect(hp); hp.connect(lp); lp.connect(this.wet); this.wet.connect(this.out);
-    this.wetTalk = G(); this.wetTalk.gain.value = 0; this.wetTalk.connect(hp); this.echo = [.17, .31].map(d => { const w = ac.createDelay(.5), g = G(); w.delayTime.value = d; g.gain.value = 0; w.connect(g); g.connect(hp); return { w, g }; });
     this.route();
     this.timer = setInterval(() => this.tick(), 40); return this.load();
   }
@@ -60,15 +56,15 @@ class FriendSound {
   get(n) { return this.files[n] ||= (async () => { const r = await fetch(n + '?v=' + (NEW[n] || VER)); if (!r.ok) throw Error(n); return n.endsWith('json') ? r.json() : n.endsWith('bin') ? r.arrayBuffer() : new Promise((ok, no) => r.arrayBuffer().then(b => { this.ac.decodeAudioData(b, ok, no)?.catch(() => {}); }, no)); })().catch(e => { delete this.files[n]; throw e; }); }
   async load() {
     const v = this.voice, fit = this.fit, [ears, a, b, sfx, one, two] = await Promise.all([`ears-${fit}.bin`, 'sounds.json', 'lead.json', 'sfx.mp3', v + '.mp3', `lead-${v}.mp3`].map(n => this.get(n)));
-    if (this.fitted !== fit) { this.fitted = fit; this.table = new Ears(this.ac, ears); this.wet.buffer = this.table.wet; }
+    if (this.fitted !== fit) { this.fitted = fit; this.table = new Ears(this.ac, ears); }
     this.map = { ...a, lines: { ...a.lines, ...b.lines }, f: { ...a.f, ...b.f }, m: { ...a.m, ...b.m } }; this.more = b.lines; this.buf.sfx = sfx; this.buf[v] = one; this.buf[v + '2'] = two; this.ready = true;
     Promise.all(['shout.json', `shout-${v}.mp3`].map(n => this.get(n))).then(([s, b]) => { this.shout = s; this.buf[v + '3'] = b; }).catch(() => {}); // 외치는 목소리. 없으면 보통 목소리로 말한다
     Promise.all(['next.json', `next-${v === 'f' ? 'm' : 'f'}.mp3`].map(n => this.get(n))).then(([s, b]) => { if (this.voice === v) { this.hails = s; this.buf.next = b; } }).catch(() => {});
   }
   route() {
     if (!this.ac || this.way === this.ear) return; this.way = this.ear; const one = this.ear === 'one'; for (const n of [this.feet[0].dull, this.feet[1].dull, this.tone, this.toneV, this.air]) n.disconnect(); this.air.connect(this.toneV);
-    for (const f of this.feet) if (one) f.dull.connect(this.duck); else { f.dull.connect(f.spot.in); f.dull.connect(this.wetFeet); }
-    if (one) { this.tone.connect(this.out); this.toneV.connect(this.out); } else { this.tone.connect(this.head.in); this.tone.connect(this.wetHead); this.toneV.connect(this.headV.in); this.toneV.connect(this.wetHead); this.air.connect(this.wetTalk); for (const e of this.echo) this.air.connect(e.w); }
+    for (const f of this.feet) if (one) f.dull.connect(this.duck); else f.dull.connect(f.spot.in);
+    if (one) { this.tone.connect(this.out); this.toneV.connect(this.out); } else { this.tone.connect(this.head.in); this.toneV.connect(this.headV.in); }
   }
   run(on) { this.on = on; if (this.ac) { if (on) this.at = this.gap; this.nextStep = this.ac.currentTime + .1; this.bus.gain.setTargetAtTime(on ? this.quiet ? .7 : 1 : 0, this.ac.currentTime, .15); if (!on) this.hush(); } }
   place() {
@@ -78,9 +74,8 @@ class FriendSound {
     if (this.table) for (const x of [this.feet[0].spot, this.feet[1].spot, this.head]) x.move(this.table, this.at); if (this.table) this.headV.move(this.table, this.atV);
     const aside = g => { const u = Math.max(0, Math.min(1, g / 5)); return 1 - u * u * (3 - 2 * u); }, off = aside(this.at); // 앞으로 갈수록 정면으로 모인다
     this.lean.set(this.side * off * (.6 + .2 * V) / (1 + a / 5), t); this.headLean.set(this.side * off * (.5 + .25 * V) / (1 + a / 6), t); set(this.wind.frequency, 350 + 1150 * V); this.leanV.set(this.side * aside(this.atV) * (.5 + .25 * V) / (1 + aV / 6), t); set(this.toneV.gain, -7 * dim(-this.atV)); set(this.gust.gain, L * GUST * V * V * (this.quiet ? .7 : 1)); set(this.tone.gain, -7 * back); for (const f of this.feet) { set(f.dull.gain, -6 * back); set(f.low.frequency, Math.max(1100, 14000 / (1 + h / (12 + 6 * H))) * (1 - .4 * W * (1 - H))); set(f.deep.gain, 4 * W + (3 - 2 * W) * V); }
-    set(this.wetFeet.gain, this.on ? .09 * Math.sqrt(1 + h / 5) * Math.min(1, .3 + h / 20) : 0); set(this.wetHead.gain, .06);
     set(this.breath.gain, L * Math.max(0, Math.min(1, (1.8 + 5.7 * H - this.at) / (1.2 + 3 * H))) * .92 / (1 + Math.max(0, a - .5) / (z > 0 ? 5 : 3.5)) * (1 - .88 * Q) * (1 + .25 * P + .25 * V));
-    const r = Math.max(0, Math.min(1, (aV - 8) / 40)); set(this.thin.frequency, 80 + 340 * r); set(this.edge.gain, 4 * r); set(this.air.frequency, 14000 - 9000 * r); set(this.wetTalk.gain, .12 * r); set(this.echo[0].g.gain, .11 * r); set(this.echo[1].g.gain, .04 * r);
+    const r = Math.max(0, Math.min(1, (aV - 8) / 40)); set(this.thin.frequency, 80 + 340 * r); set(this.edge.gain, 4 * r); set(this.air.frequency, 14000 - 9000 * r);
     set(this.hey.gain, 1.15 / (1 + Math.min(a, 40) / 28)); set(this.talk.gain, (this.quiet ? .8 : 1.15) / (1 + Math.min(aV, 40) / 28) / (1 + Math.max(0, Math.min(aV, 120) - 20) / 45)); // 멀수록 계속 작아진다. 120m 부터는 알아들을 만큼 남긴다
   }
   clip(buf, [at, len], t, gain, rate, dest) { const s = this.ac.createBufferSource(), g = this.ac.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g); g.connect(dest); s.start(t, at, len); return s; }
