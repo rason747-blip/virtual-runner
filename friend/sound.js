@@ -98,10 +98,11 @@ class FriendSound {
       }
       this.hard = Math.max(this.effort, .85 * H) > (this.hard ? .4 : .55); // 힘들 때는 거친 숨소리로 바뀐다
       const puff = ++this.puff >= (still ? 2 : 3); if (puff) { this.puff = 0; this.exhale ^= 1; } // 세 걸음 들숨, 세 걸음 날숨. 듣는 사람의 호흡이 끌려가지 않게 힘들 때도 박자는 같다
-      if (puff && !(this.talking && (!N || this.hailing))) { const c = this.exhale, k = c ? 'out' : 'in', B = this.map.breath[N ? this.voice === 'f' ? 'm' : 'f' : this.voice][k]; // 다음 사람은 다른 목소리의 숨과 조금 더 묵직한 발소리를 낸다
-        const h = B.length / 2, g = ac.createGain(); g.connect(this.breath); this.last = { g, in: !c, end: 0 }; // 앞의 절반은 편한 숨, 뒤의 절반은 조금 찬 숨
+      if (puff && !(this.talking && (!N || this.hailing)) && this.last?.in !== !this.exhale) { // 말하는 동안에도 박자는 계속 세고, 말이 끝나면 앞서 쉰 숨의 반대쪽 차례부터 잇는다. 그래서 들숨과 날숨이 늘 번갈아 나온다
+        const c = this.exhale, k = c ? 'out' : 'in', B = this.map.breath[N ? this.voice === 'f' ? 'm' : 'f' : this.voice][k]; // 다음 사람은 다른 목소리의 숨과 조금 더 묵직한 발소리를 낸다
+        const h = B.length / 2, g = ac.createGain(); g.connect(this.breath); this.last = { g, in: !c, at: 0, end: 0 }; // 앞의 절반은 편한 숨, 뒤의 절반은 조금 찬 숨
         if (c || this.turn === null) this.turn = (this.turn ?? Math.floor(R() * h)) + (R() < .2 ? 2 : 1); // 한 사람이 이어 쉰 날숨과 들숨을 짝지어 쓴다. 녹음마다 숨이 들리기 시작하는 때가 달라서, 그 순간이 발이 닿는 순간과 겹치도록 조금 먼저 튼다
-        const z = B[this.turn % h + (this.hard ? h : 0)], b = Math.max(now, t + LAND - z[2]); this.last.end = b + z[1]; this.clip(this.buf.sfx, z, b, .5 * (1 + .5 * E) * (.92 + R() * .16), .985 + R() * .03, g); }
+        const z = B[this.turn % h + (this.hard ? h : 0)], b = Math.max(now, t + LAND - z[2]); this.last.at = b; this.last.end = b + z[1]; this.clip(this.buf.sfx, z, b, .5 * (1 + .5 * E) * (.92 + R() * .16), .985 + R() * .03, g); }
       this.foot++; this.nextStep += iv * (1 + (this.firm ? 0 : (R() - .5) * .022));
     }
   }
@@ -115,16 +116,18 @@ class FriendSound {
     const all = list.map(([a, b]) => { const x = loud(a, b), c = x || this.map[this.voice][a][b], s = this.clip(this.buf[this.voice + (x ? '3' : this.more[a] ? '2' : '')], c, at, 1, 1, this.talk); at += c[1] + .08; return s; }), s = all.at(-1);
     this.before = all.slice(0, -1); this.hailing = false; return this.speak(s, list.map(([a, b]) => (loud(a, b) ? this.shout : this.map).lines[a][b]).join(' '));
   }
-  // 입은 하나다. 말하기 직전에 내쉬던 숨을 거두고 짧게 들이쉰다. 이미 들이쉬는 중이면 그대로 잇는다
+  // 입은 하나다. 말하기 직전에 내쉬던 숨을 거두고 짧게 들이쉰다. 앞의 숨이 들숨이었으면 또 들이쉬지 않는다
   // 말을 시작할 때까지 걸리는 시간을 돌려준다. 숨이 들리지 않는 먼 곳에서는 곧바로 말한다
   gasp(t, v) {
-    const b = this.last; if (b && b.in && t < b.end - .1) return Math.max(.05, Math.min(.45, b.end - t - .12)); if (b) b.g.gain.setTargetAtTime(0, t, .03);
-    if (!this.on || this.gap > 8) return .05; const B = this.map.breath[v].in, h = B.length / 2, S = (this.hard ? B.slice(h) : B.slice(0, h)).sort((a, b) => a[1] - b[1]).slice(0, 3); this.clip(this.buf.sfx, this.one(S), t, .5, 1.12, this.breath); return .34; // 짧게 쉰 숨 가운데 하나
+    if (this.other && v === this.voice) return .05; // 옆에서 숨 쉬는 사람은 다음 사람이다. 친구는 멀리서 외친다
+    const b = this.last; if (b?.in) return Math.max(.05, Math.min(.45, b.end - t - .12)); if (b) b.g.gain.setTargetAtTime(0, t, .03);
+    if (b && t < b.at + .2) { b.in = true; b.end = t; return .05; } // 날숨이 막 나오려던 참이면 그 숨으로 말한다
+    if (!this.on || this.gap > 8) return .05; this.last = { g: { gain: { setTargetAtTime() {} } }, in: true, at: t, end: t + .4 }; const B = this.map.breath[v].in, h = B.length / 2, S = (this.hard ? B.slice(h) : B.slice(0, h)).sort((a, b) => a[1] - b[1]).slice(0, 3); this.clip(this.buf.sfx, this.one(S), t, .5, 1.12, this.breath); return .34; // 짧게 쉰 숨 가운데 하나
   }
   low() { return .6 + .25 * Math.exp(-Math.abs(this.at) / 3); } // 말하는 동안 발소리를 낮추는 정도. 바로 옆에서는 조금만 낮춰야 말이 해설처럼 뜨지 않는다
   speak(s, text) {
     this.talking = s;
-    s.onended = () => { if (this.talking === s) { this.talking = null; this.exhale = 1; this.puff = 9; this.duck.gain.setTargetAtTime(1, this.ac.currentTime, .3); } }; return text;
+    s.onended = () => { if (this.talking === s) { this.talking = null; this.duck.gain.setTargetAtTime(1, this.ac.currentTime, .3); } }; return text;
   }
   // 다음 사람이 나타나며 자기 페이스를 알려 준다. 친구와 다른 목소리의 존댓말로, 두 가지 말을 번갈아 쓴다
   hail(sec) {

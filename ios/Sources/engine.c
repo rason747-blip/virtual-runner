@@ -25,7 +25,7 @@ static _Atomic float gGap = 3, gHeard = 3, gCad = 180, gEffort = 0, gWarm, gCalm
 static Shot shots[24]; static Word words[12];
 static Biquad wind; static float gust, windHz = 400; static Biquad low[2], deep[2], dull[2], tone, thin, edge, air; static float far; static Pan foot[2], head, headV; static Biquad toneV; static float vgap = 3, toneDbV, leanV, hey;
 static float gap = 3, near = 3, bus, duck = 1, breath, talk = 1.15f, lean, headLean, dullDb, toneDb, deepDb, sway, lowHz = 12000;
-static double next = .1 * FA_RATE; static int step, walk = -1, leftOver, turn = -1, puff, out = 1, hard; static uint32_t seed = 2463534242u;
+static double next = .1 * FA_RATE; static int step, walk = -1, leftOver, turn = -1, puff, out = 1, lastOut = -1, hard; static uint32_t seed = 2463534242u;
 static float bob = 1; static int bobAge = 1 << 20, spoke; static float outL[B], outR[B]; static int left = 0;
 
 static float rnd(void) { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return (seed >> 8) / 16777216.f; }
@@ -209,8 +209,8 @@ static void block(void) {
   GO(breath, lv * clampf((1.8f + 5.7f * U - gap) / (1.2f + 3 * U), 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / (gap < 0 ? 5 : 3.5f)) * (1 - .88f * Q) * (1 + .25f * P + .25f * V), .1f); GO(hey, 1.15f / (1 + fminf(a, 40) / 28), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(aV, 15) / 28) / (1 + fmaxf(0, fminf(aV, 15) - 12) / 24) * 15 / fmaxf(aV, 15), .1f);
   if (!on) next = .1 * FA_RATE;
   static int landed = -1; int mouth = talking && (!other || hailing); // 입은 하나다. 말하기 직전에 내쉬던 숨을 거두고 짧게 들이쉰다
-  if (mouth && !spoke) { int busy = 0; for (int s = 0; s < 24; s++) if (shots[s].buf && shots[s].kind == 2) { if (shots[s].in) busy = 1; else shots[s].cut = 1; } int k = FA_IN + (male ? 3 : 0), i = busy || !on || gGap > 8 ? -1 : shortIn(k); if (i >= 0) play(k, i, 0, .5f, 1.12f, 2); }
-  if (!mouth && spoke) { out = 1; puff = 9; } spoke = mouth; // 말이 끝나면 곧바로 들이쉰다
+  if (mouth && !spoke) { int busy = lastOut == 0; for (int s = 0; s < 24; s++) if (shots[s].buf && shots[s].kind == 2 && !shots[s].in) { if (shots[s].pos < .2f * FA_RATE) busy = 1; shots[s].cut = 1; } if (busy) lastOut = 0; int k = FA_IN + (male ? 3 : 0), i = busy || !on || gGap > 8 ? -1 : shortIn(k); if (i >= 0) { play(k, i, 0, .5f, 1.12f, 2); lastOut = 0; } } // 앞의 숨이 들숨이었으면 또 들이쉬지 않는다
+  spoke = mouth; // 말하는 동안에도 박자는 계속 세고, 말이 끝나면 앞서 쉰 숨의 반대쪽 차례부터 잇는다
   while (on && next < B) { // 다음 발걸음
     int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = fmaxf(gEffort, .85f * U), bend = 1 + .06f * V * tanhf(gap), want = gHeard; sway = sway * .9f + (rnd() - .5f) * .06f; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다
     float l = lv * (firm ? step % 4 ? 1.05f : 1.6f : 1 + sway) * (1 + .12f * V) / powf(1 + want / (5 + 3 * U), 1), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2;
@@ -221,7 +221,7 @@ static void block(void) {
       landed = t + (int)(AHEAD * FA_RATE);
     }
     hard = eff > (hard ? .4f : .55f); int blow = ++puff >= (cad <= 0 ? 2 : 3); if (blow) { puff = 0; out ^= 1; } int c = out; // 세 걸음 들숨, 세 걸음 날숨. 힘들 때는 소리만 거칠어진다
-    if (blow && !(talking && (!other || hailing))) { int kind = (c ? FA_OUT : FA_IN) + (male ? 3 : 0), h = atomic_load(&count[kind]) / 2; // 한 사람이 이어 쉰 날숨과 들숨을 짝지어 쓴다. 숨이 들리는 순간을 발이 닿는 순간에 맞춘다
+    if (blow && c != lastOut && !(talking && (!other || hailing))) { lastOut = c; int kind = (c ? FA_OUT : FA_IN) + (male ? 3 : 0), h = atomic_load(&count[kind]) / 2; // 한 사람이 이어 쉰 날숨과 들숨을 짝지어 쓴다. 숨이 들리는 순간을 발이 닿는 순간에 맞춘다
       if (h) { if (c || turn < 0) turn = (turn < 0 ? (int)(rnd() * h) : turn) + (rnd() < .2f ? 2 : 1); int z = turn % h + (hard ? h : 0); play(kind, z, t + (int)(fmaxf(0, AHEAD + LAND - onset[kind][z]) * FA_RATE), .5f * (1 + .5f * eff) * (.92f + rnd() * .16f), .985f + rnd() * .03f, 2); } }
     step++; next += iv * (1 + (firm ? 0 : (rnd() - .5f) * .022f)) * FA_RATE;
   }
