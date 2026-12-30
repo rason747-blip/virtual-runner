@@ -167,7 +167,7 @@ class Slope {
 
 // 봐주지 않는 상대에게 30m 넘게 뒤처졌을 때. 거리는 50m 단위로만 말하고, 좁혀지면 바로 알려 준다
 class Behind {
-  constructor() { this.on = false; this.out = this.band = this.lift = this.base = this.tips = this.drifts = this.km = 0; this.v = null; this.wait = 0; this.last = this.distAt = this.tipAt = this.closeAt = -1e9; this.due = false; }
+  constructor() { this.on = false; this.out = this.band = this.lift = this.base = this.tips = this.drifts = this.km = 0; this.v = null; this.wait = 0; this.last = this.distAt = this.tipAt = this.closeAt = -1e9; this.due = false; this.told = -1; }
   // 발소리가 들리는 거리. 10m 좁힐 때마다(lift) 멀리서도 한 단계 또렷해지고, 10m 안에서는 실제 거리와 같다
   heard(gap) { return gap > 10 ? 10 + (gap - 10) / (1 + .6 * this.lift) : Math.abs(gap); }
   // 말하는 순간의 거리에 맞는 문장 번호. 0 이 50m
@@ -188,12 +188,14 @@ class Behind {
     this.peak = Math.max(this.peak, gap); let closer = false;
     if (gap <= this.base - 10) { this.base = gap; this.lift = Math.min(4, this.lift + 1); closer = true; }
     else if (gap > this.base + (this.lift ? 10 : 0)) { this.base = gap; this.lift = Math.max(0, this.lift - 1); }
-    const up = gap >= 50 * (this.band + 1), down = this.band > 0 && gap < 50 * this.band - 1, from = this.band; if (up || down) this.band = down ? Math.floor((gap + 1) / 50) : Math.floor(gap / 50);
-    if (up) this.due = gap < 150 || from === 0; if (down) this.due = false; // 100m 넘게 벌어지면 1km 마다만 알려 준다
-    if (busy) return null; const say = x => { this.last = t; return x; };
-    if (down && t - this.last > 8) { this.closeAt = t; return say({ say: 'closer', then: dist }); }
+    const up = gap >= 50 * (this.band + 1), down = this.band > 0 && gap < 50 * this.band - 1; if (up || down) this.band = down ? Math.floor((gap + 1) / 50) : Math.floor(gap / 50);
+    if (up) this.due = true; if (down) this.due = false;
+    const say = x => { this.last = t; return x; }, sure = gap >= 98 && gap < 1025, news = near !== this.told || t - this.distAt > 150, tell = x => { this.due = false; this.distAt = t; this.told = near; return say(x); }; // 100m 넘게 벌어지면 50m 마다 빠짐없이 알려 준다. 경계에서 오락가락할 때 같은 거리를 되풀이하지 않는다
+    if (busy) return null;
+    if (down && sure && !news) return null; if (down && t - this.last > 8) { this.closeAt = t; return tell({ say: 'closer', then: dist, sure }); }
     if (closer && t - this.closeAt > 45 && t - this.last > 12) { this.closeAt = t; return say({ say: 'closer' }); }
-    if ((this.due || whole && !told && gap > 100 && t - this.distAt > 60) && t - this.last > 12) { this.due = false; this.distAt = t; return say({ say: 'dist', pick: near }); }
+    if (this.due && gap >= 98 && !news) this.due = false;
+    if ((this.due || whole && !told && gap > 100 && t - this.distAt > 60) && t - this.last > 12) return tell({ say: 'dist', pick: near, sure });
     if (hot || hill || gap > 100 || this.lift || t - this.last < 15 || t - this.tipAt < 240) return null;
     const min = Math.round(gap / (v * .03) / 60); // 목표보다 3% 빠르게 뛰면 따라잡는 데 걸리는 시간(분)
     if (min <= 10 && this.tips < 2 && this.v > v * .9 && (left === null || left > min * 66 * v)) { this.tips++; this.tipAt = t; return say({ say: 'tip', pick: Math.max(3, min) - 3 }); }
@@ -263,7 +265,7 @@ class Buddy {
   tick(t, dt, o) {
     const s = this.think(t, dt, o), f = this.friend; this.tire(t, dt, o.mine);
     if (!s) return null; const [most, wait] = TALK[s.say] || [], key = s.say === 'caught' ? 'pass' : s.say, u = this.used[key] ||= { n: 0, at: -1e9 };
-    if (most !== undefined && (u.n >= most || t - u.at < (wait || 0) || CHAT.test(s.say) && t - this.spoke < 120)) return null;
+    if (most !== undefined && (u.n >= most || t - u.at < (wait || 0) || CHAT.test(s.say) && t - this.spoke < 120)) { if (!s.sure) return null; const say = { say: 'dist', pick: s.pick ?? s.then[0][1] }; this.spoke = t; return say; } // 먼 거리는 말수를 아끼지 않는다
     u.n++; u.at = this.spoke = t; return s;
   }
   // 친구도 오르막과 후반에는 숨이 찬다. 0 편함 ~ 1 몹시 힘듦

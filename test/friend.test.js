@@ -33,6 +33,8 @@ function run(o) {
   r.reps = b.reps?.done || []; r.rp = b.reps; r.b = b; r.won = du.won; r.lost = du.lost; r.edge = du.edge; r.facts = b.log.facts({ d: tr.distance(T * 1000), s: T, best: o.best, last: o.last }); r.p = b.log.p; r.log = says.map(s => Math.round(s.t) + s.say + (s.pace ? pace(s.pace) : '')).join(' '); return r;
 }
 
+// 100m 부터 가장 멀어진 곳까지 50m 마다 하나도 빠뜨리지 않고 말했나
+const calls = r => { const want = []; for (let m = 100; m < r.maxGap - 20 && m <= 1000; m += 50) want.push(m / 50 - 1); const got = r.lines.map(x => x.say === 'dist' ? x.pick : -1); return want.length > 0 && want.every(x => got.includes(x)); };
 const between = (a, b) => t => t > a && t < b, hillAt = (a, b, g) => t => between(a, b)(t) ? { grade: g } : {};
 const even = (d, s) => new Past({ d, s, p: Array.from({ length: d / 100 }, (x, i) => (i + 1) * s * 100 / d) });
 const cases = [
@@ -86,7 +88,9 @@ const cases = [
   ['친한 친구보다 느림', { can: 350, pace: 350, min: 30, opt: { past: even(5000, 1600), who: 'rv' } }, r => r.has('behindrv') && r.maxGap > 100],
   ['거리 없이 달리기', { can: 328, pace: 330, min: 40, rest: 50 }, r => r.count('kms') === 3 && !r.has('last') && !r.has('done') && !r.has('half') && !r.has('chunk')],
   ['달리다가 마무리', { can: 300, pace: 330, min: 40, wrap: 1500, duel: 1, fight: .06 }, r => { const e = r.lines.find(s => /fin|done/.test(s.say)); return r.has('last') && r.has('sprint') && e && Math.abs(e.t - 1500 - 160) < 25 && r.has('bonus'); }],
-  ['봐주지 않기, 멀어지면 50m 단위로', { can: 352, pace: 352, rest: 50, min: 30, soft: false }, r => r.picks('dist').slice(0, 2).join() === '0,1' && r.far100 <= 4 && (r.has('tip') || r.has('drift')) && !r.has('seen')],
+  ['봐주지 않기, 멀어지면 50m 단위로', { can: 352, pace: 352, rest: 50, min: 30, soft: false }, r => r.picks('dist').slice(0, 2).join() === '0,1' && calls(r) && (r.has('tip') || r.has('drift')) && !r.has('seen')],
+  ['봐주지 않기, 멀리서 50m마다 외침', { can: 390, pace: 390, rest: 50, min: 30, soft: false }, r => r.maxGap > 600 && calls(r)],
+  ['봐주지 않기, 멀어졌다 좁혀짐', { can: 280, pace: 330, min: 36, soft: false, act: t => ({ v: t < 700 ? .7 : 1.12 }) }, r => { const d = r.lines.map(x => x.say === 'dist' ? x.pick : x.then?.[0][0] === 'dist' ? x.then[0][1] : -1).filter(x => x > 0), top = Math.max(...d); return top >= 3 && d.indexOf(top) < d.length - 1 && d.slice(d.indexOf(top)).every((x, i, A) => !i || A[i - 1] === x || A[i - 1] - x === 1); }],
   ['봐주지 않기, 따라잡음', { can: 300, pace: 330, min: 30, soft: false, act: t => ({ v: t < 400 ? .84 : t < 1100 ? 1.1 : 1 }) }, r => r.has('closer') && r.count('seen') === 1 && r.has('dist')],
   ['봐주지 않기, 심박수가 높으면 재촉 없음', { can: 350, pace: 350, min: 30, rest: 95, max: 158, soft: false }, r => !r.has('tip') && !r.has('drift') && r.has('dist')],
   ['심박수가 높은 채로 잘 버티는 사람', { can: 330, pace: 330, min: 40, rest: 75, max: 165 }, r => r.has('heart') && r.goal <= 340 && r.count('heart') <= 5],
@@ -97,7 +101,7 @@ const cases = [
   ['봐주지 않기, 거의 붙어 달림', { can: 328, pace: 330, min: 30, follow: .8, soft: false }, r => !r.has('dist') && !r.has('tip') && !r.has('drift') && !r.has('seen')],
   ['봐주지 않기, 3분 멈춤', { can: 328, pace: 330, min: 30, soft: false, act: t => t > 600 && t < 780 ? { stop: 1 } : {} }, r => r.lines.some(s => s.say === 'dist' && s.t < 815) && !r.lines.some(s => s.t > 610 && s.t < 780 && /dist|tip|drift|closer|seen/.test(s.say))],
   ['말수: 5km 잘 맞춤', { can: 325, pace: 330, follow: .7, min: 30, metres: 5000, duel: 1, fight: .04, soft: false }, r => r.lines.length <= 13],
-  ['말수: 5km 느림', { can: 345, min: 30, metres: 5000, duel: 1, fight: .04, soft: false }, r => r.lines.length <= 12],
+  ['말수: 5km 느림', { can: 345, min: 30, metres: 5000, duel: 1, fight: .04, soft: false }, r => r.lines.length <= 14],
   ['말수: 자유 잘 맞춤, 승부 없음', { can: 325, pace: 330, follow: .7, min: 30, soft: false }, r => r.lines.length <= 5],
   ['같이 가기에는 없음', { can: 360, pace: 360, min: 30 }, r => !['dist', 'tip', 'drift', 'closer', 'seen'].some(k => r.has(k))],
   ['빌드업 5km, 끝까지 따라감', { can: 320, pace: 330, follow: .95, min: 32, metres: 5000, soft: false, opt: { build: { slow: 370, every: 1 } } }, r => r.goal === 330 && r.b.friend.base === 330 && r.maxGap < 25 && r.has('done') && r.lines.length <= 9],
