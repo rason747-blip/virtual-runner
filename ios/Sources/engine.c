@@ -216,7 +216,7 @@ static void block(void) {
         play(kind, walk++ % n, t, 2.1f * l * (.93f + .15f * eff - .1f * W + .15f * P), bend * (.99f + rnd() * .02f), lf); }
       landed = t;
     }
-    hard = eff > (hard ? .4f : .55f); int blow = ++puff >= (hard || cad <= 0 ? 2 : 3); if (blow) { puff = 0; out ^= 1; } int c = out; // 편할 때는 세 걸음마다, 힘들 때는 두 걸음마다 숨을 쉰다
+    hard = eff > (hard ? .4f : .55f); int blow = ++puff >= (cad <= 0 ? 2 : 3); if (blow) { puff = 0; out ^= 1; } int c = out; // 세 걸음 들숨, 세 걸음 날숨. 힘들 때는 소리만 거칠어진다
     if (blow && !(talking && (!other || hailing))) { int kind = (c ? FA_OUT : FA_IN) + (male ? 3 : 0), h = atomic_load(&count[kind]) / 2; // 한 사람이 이어 쉰 날숨과 들숨을 짝지어 쓴다. 디딤과 자로 잰 듯 겹치지 않게 조금씩 늦춘다
       if (h) { if (c || turn < 0) turn = (turn < 0 ? (int)(rnd() * h) : turn) + (rnd() < .2f ? 2 : 1); play(kind, turn % h + (hard ? h : 0), t + (int)(lag * FA_RATE), .5f * (1 + .5f * eff) * (.92f + rnd() * .16f), .985f + rnd() * .03f, 2); } }
     step++; next += iv * (1 + (firm ? 0 : (rnd() - .5f) * .022f)) * FA_RATE;

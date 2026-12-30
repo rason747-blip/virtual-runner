@@ -95,8 +95,8 @@ class FriendSound {
       if (!still) {
         for (const [p, d] of [[this.bob.gain, .14], [this.bobV.gain, N ? 0 : .14]]) { p.setTargetAtTime(1 - d, t, .015); p.setTargetAtTime(1 + .4 * d, t + .08, .05); }
       }
-      this.hard = Math.max(this.effort, .85 * H) > (this.hard ? .4 : .55); // 편할 때는 세 걸음마다, 힘들 때는 두 걸음마다 숨을 쉰다
-      const puff = ++this.puff >= (this.hard || still ? 2 : 3); if (puff) { this.puff = 0; this.exhale ^= 1; }
+      this.hard = Math.max(this.effort, .85 * H) > (this.hard ? .4 : .55); // 힘들 때는 거친 숨소리로 바뀐다
+      const puff = ++this.puff >= (still ? 2 : 3); if (puff) { this.puff = 0; this.exhale ^= 1; } // 세 걸음 들숨, 세 걸음 날숨. 듣는 사람의 호흡이 끌려가지 않게 힘들 때도 박자는 같다
       if (puff && !(this.talking && (!N || this.hailing))) { const c = this.exhale, k = c ? 'out' : 'in', B = this.map.breath[N ? this.voice === 'f' ? 'm' : 'f' : this.voice][k]; // 다음 사람은 다른 목소리의 숨과 조금 더 묵직한 발소리를 낸다
         const h = B.length / 2, g = ac.createGain(); g.connect(this.breath); this.last = { g, in: !c, end: 0 }; // 앞의 절반은 편한 숨, 뒤의 절반은 조금 찬 숨
         if (c || this.turn === null) this.turn = (this.turn ?? Math.floor(R() * h)) + (R() < .2 ? 2 : 1); // 한 사람이 이어 쉰 날숨과 들숨을 짝지어 쓴다. 디딤과 자로 잰 듯 겹치지 않게 조금씩 늦춘다
