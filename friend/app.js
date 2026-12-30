@@ -244,7 +244,7 @@ function playScene(k) {
 }
 // 거리를 소리의 느낌으로 바꿔 넘긴다. old: 비교해 들을 때의 예전 소리
 let whose = false; // 가까이에서 들리는 사람이 친구가 아닌지
-function sense(dt, o, n) { if (n.body !== whose) { whose = n.body; feel = new Feel(); } const g = whose ? n.gap : gap; const see = scene || o.run === false ? g : feel.ahead(dt, g, g + tr.distance(prev), tr.quick); snd.level = n.level; snd.other = whose; snd.far = gap; feel.step(dt, see, { ...o, raw: g }); const x = snd.old; snd.gap = x ? g : feel.at; snd.warm = x ? 0 : feel.warm; snd.calm = x ? 0 : feel.calm; snd.brush = x ? 0 : feel.pass; snd.hunt = x ? 0 : feel.hunt; snd.win = x ? 0 : feel.win; }
+function sense(dt, o, n) { if (n.body !== whose) { whose = n.body; feel = new Feel(); } const g = whose ? n.gap : gap; const see = scene || o.run === false ? g : feel.ahead(dt, g, g + tr.distance(prev), tr.quick); snd.level = n.level; snd.other = whose; snd.far = gap; feel.step(dt, see, { ...o, raw: g }); snd.gap = feel.at; snd.warm = feel.warm; snd.calm = feel.calm; snd.brush = feel.pass; snd.hunt = feel.hunt; snd.win = feel.win; }
 // 완료 화면의 그림: 노란 선은 끝까지 고른 친구, 흰 선은 나. 위쪽이 앞이다
 let trail = [];
 function raceMap(g, d, who) {
@@ -262,8 +262,6 @@ function play(dt) {
   if (c.hail && !c.hailed && c.s >= c.hail[0]) { c.hailed = true; n.sec = c.hail[1]; hail(n.sec); }
   if (c.s > c.len) { c.off = true; snd.run(false); }
 }
-const oldSound = on => { snd.old = on; $('oldB').textContent = on ? '지금은 예전 소리, 새 소리로 듣기' : '예전 소리와 비교하기'; };
-$('oldB').onclick = () => oldSound(!snd.old);
 // 휴대폰 위치로 달릴 때만 이어폰 버튼으로 멈추고 잇는다. 시계를 연결하면 시계의 일시정지를 따른다.
 // 버튼은 소리를 트는 페이지에만 오므로 들리지 않는 소리를 틀어 둔다. 기기마다 '재생'과 '멈춤'을 다르게 보내서 둘 다 번갈아 누르기로 본다
 const keys = navigator.mediaSession; let still = null, handy = false, pressed = 0;
@@ -280,7 +278,7 @@ async function begin(isDemo) {
 async function start(isDemo) {
   const b = $(isDemo ? 'demo' : 'start'), old = b.textContent; b.textContent = '소리 준비 중'; b.disabled = true; snd.stopPass(); tr = null; hand(!isDemo && S.mode === 'run');
   try { await snd.open(); } catch { hand(false); b.textContent = '소리를 받지 못했습니다. 다시 누르세요'; b.disabled = false; return; }
-  b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); const o = plan(isDemo); bud = new Buddy(o); night = !!o.night; snd.quiet = night; snd.strict = S.lead !== 'soft' || !!o.past; clearTimeout(cheer); snd.bags = {}; prev = t; gap = 2; feel = new Feel(); snd.warm = snd.calm = snd.brush = snd.hunt = snd.win = 0; oldSound(false); $('run').classList.toggle('demo', isDemo); $('oldBox').hidden = !isDemo || navigator.userAgent === 'friend-app'; beats = beatN = 0; trail = []; auto = ran = false;
+  b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); const o = plan(isDemo); bud = new Buddy(o); night = !!o.night; snd.quiet = night; snd.strict = S.lead !== 'soft' || !!o.past; clearTimeout(cheer); snd.bags = {}; prev = t; gap = 2; feel = new Feel(); snd.warm = snd.calm = snd.brush = snd.hunt = snd.win = 0; $('run').classList.toggle('demo', isDemo); beats = beatN = 0; trail = []; auto = ran = false;
   if (!demo && !watchRuns(t) && fix && t - fix.t < 3000) tr.fix({ ...fix, t });
   $('say').textContent = ''; $('dotF').textContent = o.past && o.who === 'me' ? '지난번' : '친구'; $('pause').textContent = '일시정지'; $('tired').disabled = false; $('wrap').hidden = isDemo || by() !== 'free' && by() !== 'time'; $('tired').textContent = '오늘 힘들어'; $('end').textContent = '종료'; endAsk = 0; scene = null; $('scenes').hidden = !isDemo; $('mood').hidden = isDemo; if (isDemo) pick('all'); show('run'); snd.run(true); awake(); tick();
 }

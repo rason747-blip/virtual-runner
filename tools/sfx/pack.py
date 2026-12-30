@@ -1,12 +1,9 @@
-# cut.py 의 발소리(step*), breath.py 의 숨소리(w_*, m_*)를 한 폴더에 모은 것을 한 파일로 묶고 자리를 sounds.json 에 적는다
-# 쓰는 법: python pack.py <cut.py 출력 폴더> <friend 폴더>
-import sys,glob,json,numpy as np,soundfile as sf,librosa
-D,O=sys.argv[1:3];R=24000
-out=[np.zeros(int(.1*R))];at=.1
-def put(xs):
-    global at;pos=[]
-    for x in xs: pos.append([round(at,3),round(len(x)/R,3)]);out.extend([x,np.zeros(int(.25*R))]);at+=len(x)/R+int(.25*R)/R
-    return pos
-g=lambda t:put([librosa.resample(sf.read(f)[0],orig_sr=44100,target_sr=R) for f in sorted(glob.glob(f'{D}/{t}*.wav'))])
-J=json.load(open(O+'/sounds.json'));J['step']=g('step');J['breath']={'f':{'in':g('w_in'),'out':g('w_out')},'m':{'in':g('m_in'),'out':g('m_out')}};J.pop('cloth',None)
-sf.write(O+'/sfx.mp3',np.concatenate(out).astype('float32'),R,format='MP3',bitrate_mode='CONSTANT',compression_level=.45);json.dump(J,open(O+'/sounds.json','w'),ensure_ascii=False,separators=(',',':'));print(len(J['step']),{k:{a:len(b) for a,b in v.items()} for k,v in J['breath'].items()},'길이',round(at,1))
+# build.py 가 자른 소리를 한 파일로 묶고 자리를 sounds.json 에 적는다. 쓰는 법: python pack.py <friend 폴더>
+import sys,json,pickle,numpy as np,soundfile as sf
+O=sys.argv[1];R=44100;C=pickle.load(open('big/fin/clips.pkl','rb'));out=[np.zeros(int(.1*R))];n=len(out[0])
+def put(X):
+    global n;p=[]
+    for x in X:p.append([round(n/R,4),round(len(x)/R,3)]);out.extend([x,np.zeros(int(.12*R))]);n+=len(x)+int(.12*R)
+    return p
+J=json.load(open(O+'/sounds.json'));J['step']=put(C['step']);J['step2']=put(C['step2']);J['breath']={v:{k:put(C['breath'][v][k]) for k in('in','out')} for v in'fm'}
+sf.write(O+'/sfx.mp3',np.concatenate(out).astype('f4'),R,format='MP3',bitrate_mode='CONSTANT',compression_level=.4);json.dump(J,open(O+'/sounds.json','w'),ensure_ascii=False,separators=(',',':'));print('길이',round(n/R,1))

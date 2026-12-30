@@ -4,7 +4,7 @@
 #include <stddef.h>
 #define FA_RATE 44100
 enum { FA_SFX, FA_ONE, FA_TWO, FA_FAR, FA_NEXT, FA_SLOTS };               // 효과음, 목소리 파일 두 개, 외치는 목소리, 다음 사람의 목소리
-enum { FA_STEP, FA_IN, FA_OUT, FA_KINDS }; // 발소리, 들숨, 날숨(남성은 +3)
+enum { FA_STEP, FA_IN, FA_OUT, FA_STEP2, FA_KINDS = 6 };                   // 발소리, 들숨, 날숨, 다음 사람의 발소리. 남성의 숨은 +3 (4, 5)
 int  fa_init(const void *ears, size_t bytes);                    // 귀 울림 표(ears-N.bin). 소리가 나는 중에 바꿔도 된다
 int  fa_load(int slot, const void *mp3, size_t bytes);           // bytes 는 부른 쪽이 계속 들고 있어야 한다
 void fa_sound(int kind, int index, float at, float len);         // 효과음 자리(초)
