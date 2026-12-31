@@ -153,6 +153,7 @@ function cloud(code) {
   });
   es.addEventListener('cancel', () => { es.close(); say('연결 코드가 맞지 않습니다'); }); es.onerror = () => { if (es?.readyState === 2) say('연결 코드가 맞지 않습니다'); };
 }
+$('first').hidden = !!get('heard', 0); $('firstB').onclick = () => { put('heard', 1); $('first').hidden = true; }; // 처음 여는 사람에게만 보인다
 $('codeB').onclick = () => { const c = $('code').value.trim().replace(/\.json$/, ''); if (!okCode(c)) { $('codeT').textContent = '연결 코드를 다시 확인해 주세요.'; return; } $('codeT').textContent = '저장했습니다. 페이스는 휴대폰이 재고, 시작과 멈춤은 시계를 따릅니다.'; $('code').value = ''; try { localStorage.setItem('watchCode', c); } catch {} cloud(c); };
 $('codeOff').onclick = () => { try { localStorage.removeItem('watchCode'); } catch {} S.mode = 'run'; $('codeT').textContent = '연결을 지웠습니다.'; cloud(null); };
 // 시계의 START 만으로 출발한다. 시계 앱이 시작을 기다리는 동안 소리와 위치를 미리 켜 둔다
