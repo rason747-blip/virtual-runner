@@ -281,7 +281,7 @@ async function start(isDemo) {
   try { await snd.open(); } catch { hand(false); b.textContent = '소리를 받지 못했습니다. 다시 누르세요'; b.disabled = false; return; }
   b.textContent = old; b.disabled = false; const t = Date.now(); demo = isDemo; tr = new Tracker(S.goal); tr.start(t); const o = plan(isDemo); bud = new Buddy(o); if (isDemo) bud.set = true; night = !!o.night; snd.quiet = night; snd.strict = S.lead !== 'soft' || !!o.past; clearTimeout(cheer); snd.bags = {}; prev = t; gap = 2; feel = new Feel(); snd.warm = snd.calm = snd.brush = snd.hunt = snd.win = 0; $('run').classList.toggle('demo', isDemo); beats = beatN = 0; trail = []; auto = ran = false;
   if (!demo && !watchRuns(t) && fix && t - fix.t < 3000) tr.fix({ ...fix, t });
-  $('say').textContent = ''; $('dotF').textContent = o.past && o.who === 'me' ? '지난번' : '친구'; $('pause').textContent = '일시정지'; $('tired').disabled = false; $('wrap').hidden = isDemo || by() !== 'free' && by() !== 'time'; $('tired').textContent = '오늘 힘들어'; $('end').textContent = '종료'; endAsk = 0; scene = null; $('scenes').hidden = !isDemo; $('mood').hidden = isDemo; if (isDemo) pick('all'); show('run'); snd.run(true); awake(); tick();
+  $('say').textContent = ''; $('dotF').textContent = o.past && o.who === 'me' ? '지난번' : '친구'; $('pause').textContent = '일시정지'; $('tired').disabled = false; $('wrap').hidden = isDemo || by() !== 'free' && by() !== 'time'; $('tiredT').textContent = '오늘 힘들어'; $('end').textContent = '종료'; endAsk = 0; scene = null; $('scenes').hidden = !isDemo; $('mood').hidden = isDemo; if (isDemo) pick('all'); show('run'); snd.run(true); awake(); tick();
 }
 $('start').onclick = () => { if (S.mode === 'run' && gpsId === null && !watchRuns(Date.now())) { $('gps').onclick(); ui(); } else begin(false); }; $('demo').onclick = async () => { await begin(true); if (tr && demo && S.train !== 'pace') playScene(S.train === 'int' ? 'reps' : 'build'); };
 
@@ -321,7 +321,7 @@ $('end').onclick = () => {
   finish();
 };
 $('wrap').onclick = () => { if (tr && bud.wrap(tr.distance(Date.now()))) $('wrap').hidden = true; };
-$('tired').onclick = () => { if (!tr) return; const t = Date.now(); bud.ease(tr.distance(t)); snd.strict = false; snd.bags = {}; bud.talker.last = tr.elapsed(t); $('say').textContent = snd.say('tired'); $('tired').disabled = true; $('tired').textContent = '편하게 가는 중'; };
+$('tired').onclick = () => { if (!tr) return; const t = Date.now(); bud.ease(tr.distance(t)); snd.strict = false; snd.bags = {}; bud.talker.last = tr.elapsed(t); $('say').textContent = snd.say('tired'); $('tired').disabled = true; $('tiredT').textContent = '편하게 가는 중'; };
 let done = null;
 function finish() {
   hand(false); const t = Date.now(); if (tr.since !== null) tr.pause(t); snd.run(false); const F = !bud.reps && bud.fin, all = tr.distance(t), d = F ? F.d : all, s = F ? F.s : tr.elapsed(t); // 완주했으면 결승선을 지난 순간의 기록을 남긴다. 그 뒤에 움직인 거리는 보너스로만 보여 준다
