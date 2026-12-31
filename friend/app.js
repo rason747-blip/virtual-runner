@@ -206,7 +206,7 @@ const awake = async () => { try { lock = await navigator.wakeLock?.request('scre
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tr) { awake(); snd.ac?.resume(); hum(); } });
 // 달리기 전 상황(지난 기록, 약속, 시간)을 보고 친구를 정한다
 function plan(isDemo) {
-  const o = { goal: S.goal, soft: S.lead === 'soft', top: S.hr === 'on' ? S.top : null, cadence: S.cad, ...aim() }; if (isDemo) return { ...o, metres: 0, time: 0, least: 0, build: 0, reps: null, duel: { on: S.duel === 'on', final: false, from: 50 } };
+  const o = { goal: S.goal, soft: S.lead === 'soft', top: S.hr === 'on' ? S.top : null, cadence: S.cad, first: { pace: 'goal', build: 'goalup', int: 'goalrep' }[S.train], ...aim() }; if (isDemo) return { ...o, metres: 0, time: 0, least: 0, build: 0, reps: null, duel: { on: S.duel === 'on', final: false, from: 50 } };
   const old = runs(), l = old.at(-1), since = l ? (Date.now() - l.at) / 36e5 : 0, h = new Date().getHours(), night = h >= 21 || h < 5, back = !!l && since > 240, mean = old.length ? old.reduce((a, r) => a + r.d, 0) / old.length : 0;
   const hard = !!l && since < 36 && (S.hr === 'on' && l.h > (l.top || l.max / HEART.rest) * .87 || old.length > 2 && l.d > mean * 1.4), y = tally(), on = S.duel === 'on' && !night && !back && !hard, vow = get('vow', null), kept = vow && vow.goal === S.goal && by() === 'dist' && S.train !== 'int' && vow.len === S.len && since > 6, past = S.train !== 'pace' ? null : S.with === 'me' ? lastRun() : S.with === 'rv' ? rival() : null, intro = [];
   if (past) intro.push({ say: S.with === 'me' ? 'ghost' : 'rival' }); else if (back) intro.push({ say: 'comeback' }); else if (kept) intro.push({ say: 'promise' }); if (hard && !past && !back) intro.push({ say: 'easyday' });
@@ -223,8 +223,8 @@ const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !
 const SCENES = {
   flow: { t: '몇 분을 줄여 들려줍니다. 옆에 붙어 있을수록 발소리가 깊어지고 숨소리는 잦아듭니다.', fast: 11, at: [[0, .7], [25, .7], [31, 7], [35, 7]], len: 37 },
   pass: { t: '앞서가는 친구를 따라잡아 제칩니다. 바람이 귀를 스치고, 친구는 등 뒤에서 버팁니다. 끝에는 다시 추월당합니다.', fast: 3, at: [[0, 14], [10, 1], [12, .6], [13, -.6], [21, -5], [23, -5], [29, -.8], [31, .6], [35, 5]], hard: s => s > 22 && s < 32 ? .9 : .2, len: 37 },
-  build: { t: '빌드업을 줄여서 들려줍니다. 말없이 발소리가 앞으로 나가고, 따라붙으면 다시 옆에서 들립니다.', at: [[0, .7], [4, .7], [8, 4], [12, .7], [15, .7], [19, 6], [24, .7]], hard: s => Math.min(.8, s / 28), len: 27 },
-  reps: { t: '인터벌을 줄여서 들려줍니다. 친구가 치고 나가고, 쉴 때는 돌아와 옆에서 숨을 고릅니다.', at: [[0, .7], [3, .7], [8, 7], [13, 4], [16, 5], [19, .7], [28, .7], [33, 7]], hard: s => s > 3 && s < 16 || s > 28 ? 1 : s < 16 ? 0 : Math.max(0, .9 - (s - 16) / 10), say: [[1, 'repgo', 0], [16, 'represt', 0], [26, 'replast', 0]], len: 34 },
+  build: { t: '빌드업을 줄여서 들려줍니다. 말없이 발소리가 앞으로 나가고, 따라붙으면 다시 옆에서 들립니다.', at: [[0, .7], [4, .7], [8, 4], [12, .7], [15, .7], [19, 6], [24, .7]], hard: s => Math.min(.8, s / 28), say: [[.3, 'goalup', 0]], len: 27 },
+  reps: { t: '인터벌을 줄여서 들려줍니다. 친구가 치고 나가고, 쉴 때는 돌아와 옆에서 숨을 고릅니다.', at: [[0, .7], [9, .7], [14, 7], [19, 4], [22, 5], [25, .7], [34, .7], [39, 7]], hard: s => s > 9 && s < 22 || s > 34 ? 1 : s < 22 ? 0 : Math.max(0, .9 - (s - 22) / 10), say: [[.3, 'goalrep', 0], [7, 'repgo', 0], [22, 'represt', 0], [32, 'replast', 0]], len: 40 },
   next: { only: 'hard', t: '친구를 놓쳤습니다. 다른 러너가 오른쪽 뒤에서 와서 나를 앞지릅니다. 그 사람을 따라가 보세요.', at: [[0, 34], [30, 52], [40, 56]], on: [2, 34], near: [[0, -14], [6, -14], [15, -1.4], [18, .6], [25, 5], [34, 6]], say: [[1, 'drift', 0], [28, 'dist', 0]], hail: [12.4, 350], len: 40 },
   side: { t: '바로 옆에서 뜁니다. 숨소리가 들립니다. 잘 맞춰 뛰면 말하지 않습니다.', at: [[0, .7], [6, 1.3], [12, -.3], [20, .7]] },
   back: { t: '조금씩 벌어집니다. 숨소리가 사라지고 발소리만 멀어집니다.', at: [[0, .7], [4, 1], [20, 20]] },
@@ -291,9 +291,9 @@ $('start').onclick = () => { if (S.mode === 'run' && gpsId === null && !watchRun
 
 function tick() {
   if (!tr) return; follow(Date.now()); if (!tr) return; const t = Date.now(), dt = Math.max(0, (t - prev) / 1000); prev = t; const going = tr.since !== null, el = tr.elapsed(t);
-  const chase = demo && !scene && !bud.friend.soft && !bud.past && el < 70; // 봐주지 않기의 미리 듣기: 뒤처졌다가 따라잡는다
+  const chase = demo && !scene && !bud.friend.soft && !bud.past && el < 76; // 봐주지 않기의 미리 듣기: 뒤처졌다가 따라잡는다
   if (demo && going) { demoV = 1000 / S.goal * (bud.duel.racing ? bud.duel.ref * S.goal / 1000 * (1 + bud.duel.edge + .02 * Math.sin(el / 7)) : bud.duel.phase ? 1 : 1 + .3 * Math.sin(el / 9 - 1.2)); // 미리 듣기에서도 승부를 들려준다
-    if (chase) { if (el < 1 && bud.friend.d < 30) bud.friend.d = 36; demoV = 1000 / S.goal * (el < 26 ? .75 : gap > 1 ? 1.5 : 1); }
+    if (chase) { if (el > 6 && el < 8 && bud.friend.d - tr.distance(t) < 30) bud.friend.d = tr.distance(t) + 36; demoV = 1000 / S.goal * (el < 6 ? 1 : el < 32 ? .75 : gap > 1 ? 1.5 : 1); }
     if (!tr.last || t - tr.last.t >= 990) tr.watch(demoV, null, t); }
   const fr = bud.friend, beat = chase ? 150 : demo ? Math.round(150 + 18 * Math.sin(el / 20)) : beatNow(t), c = demo ? 172 : watch.cadence > 0 && t - watch.runAt < holdOf(watch.runBy) ? watch.cadence : cad?.value(t) ?? null, mine = tr.distance(t);
   if (going && scene) play(dt);

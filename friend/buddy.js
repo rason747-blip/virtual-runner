@@ -2,10 +2,11 @@
 
 // 친구의 위치와 속도. soft 가 아니면 목표 페이스를 그대로 지킨다.
 // soft 면 뒤처진 나를 이끈다: 돌아오기(back) → 지금 속도보다 조금 빠르게 끌기(pull) → 쉬기(rest) → 목표 낮추기, 여유가 생기면 다시 올리기
+const SIDE = .7; // 출발할 때 친구의 자리. 바로 오른쪽에서 들려야 '오른쪽에 두고 뛰어'라는 첫마디가 맞는다
 const COACH = { far: 15, farFor: 30, near: 8, nearFor: 120, pull: 60, step: 1.03, rest: 75, restMax: 180, raise: 180, max: 630, hotMax: 60 };
 class Friend {
   constructor(goalPace, soft = true) {
-    this.base = this.goal = goalPace; this.soft = soft; this.d = 2; this.phase = 'cruise'; this.at = this.t = 0; this.slope = 1; // slope: 오르막이면 1보다 작다
+    this.base = this.goal = goalPace; this.soft = soft; this.d = SIDE; this.phase = 'cruise'; this.at = this.t = 0; this.slope = 1; // slope: 오르막이면 1보다 작다
     this.far = this.near = this.easy = this.strong = 0; this.fails = this.pulls = this.hots = this.hotAt = 0; this.lagging = this.tight = this.raised = false;
     this.avg = this.long = null; this.wait = COACH.raise; this.flat = this.from = this.ref = 0; this.was = 0; this.saves = []; this.owe = 0; this.lead = 0; this.chaseAt = -1e9; this.chase = 0; this.quick = null; this.lure = this.home = 0; this.lureAt = -1e9; this.hardAt = -1e9; this.side = false; // side: 앞서거나 쫓지 않고 옆에만 있는다
   }
@@ -240,14 +241,14 @@ class Next {
 
 class Buddy {
   // duel: Duel 설정, past: 함께 뛸 저장된 기록, who: 'me' 지난번의 나 | 'rv' 친한 친구, intro: 처음에 할 말들, back: 오랜만에 달림, night: 밤, praise: 완주 뒤 할 칭찬을 고르는 함수
-  constructor({ goal, soft = true, top = null, metres = 0, duel = {}, past = null, who = 'me', intro = [], back = false, night = false, praise = null, time = 0, least = 0, build = 0, reps = null, cadence = 180 }) { // top: 최대 심박수(null 이면 심박수 무시), time: 시간으로 정했을 때(초), least: 이만큼만 뛰어도 성공인 거리(m), build: 빌드업 { slow 시작 페이스, every 간격 }, reps: 인터벌 설정, cadence: 친구가 뛸 때 1분 동안의 걸음 수
+  constructor({ goal, soft = true, top = null, metres = 0, duel = {}, past = null, who = 'me', intro = [], back = false, night = false, praise = null, time = 0, least = 0, build = 0, reps = null, cadence = 180, first = 'start' }) { // top: 최대 심박수(null 이면 심박수 무시), time: 시간으로 정했을 때(초), least: 이만큼만 뛰어도 성공인 거리(m), build: 빌드업 { slow 시작 페이스, every 간격 }, reps: 인터벌 설정, cadence: 친구가 뛸 때 1분 동안의 걸음 수, first: 출발할 때 하는 첫마디
     this.end = goal; this.build = past || !metres ? 0 : build; if (this.build) goal = buildPace(goal, build, metres, 0); if (past) reps = null; this.reps = reps && new Reps(reps); if (reps) { metres = time = least = 0; duel = { on: false, final: false }; }
     this.time = time; this.least = least; this.open = !metres;
     this.past = past; this.who = who; this.intro = intro.slice(); this.metres = metres; this.praise = praise; this.duel = new Duel(past ? { on: false, final: false } : duel); this.log = new Log(); if (past) { goal = past.s / past.d * 1000; soft = false; }
     this.stopAt = this.lostAt = -1e9; this.firm = 0; this.speeds = []; this.km = 0; this.halfSaid = this.tired = false; this.chunks = 0; this.asked = null; this.flip = false; this.doneAt = 0; this.extra = 0;
     this.friend = new Friend(goal, soft); this.talker = new Talker(metres); this.heart = new Heart(top); this.ups = 0; this.pulse = new Pulse(); this.hill = new Slope(); this.behind = new Behind(); this.used = {}; this.spoke = -1e9; this.effort = 0; this.push = this.closing = 0; this.gapWas = null; this.next = new Next();
     this.set = soft || !!this.reps; this.late = this.zero = 0; this.line = metres > 0 && !past; this.waits = false; this.own = []; this.broke = -1e9; // set: 친구가 출발했음, late 와 zero: 출발한 시각과 자리, line: 친구가 결승선에서 멈춤, waits: 거기서 기다리는 중
-    this.mode = 'run'; this.gap = 2; this.queue = null; this.said = {}; this.ran = false; this.slowFor = this.fastFor = this.stillFor = this.modeFor = this.dark = this.off = 0; this.climb = 0; this.pace = this.cad = cadence; this.beat = null;
+    this.mode = 'run'; this.first = first; this.gap = SIDE; this.queue = null; this.said = {}; this.ran = false; this.slowFor = this.fastFor = this.stillFor = this.modeFor = this.dark = this.off = 0; this.climb = 0; this.pace = this.cad = cadence; this.beat = null;
     this.walkAt = Math.min(1.9, 1000 / goal * .62); if (night) this.talker.calm = 2;
     if (back && soft) this.friend.goal = Math.min(COACH.max, Math.ceil((goal + 20) / 10) * 10); // 오랜만이면 느리게 시작하고, 편해 보이면 원래 목표로 돌아간다
   }
@@ -266,7 +267,7 @@ class Buddy {
   fit(t, g) { const f = this.friend; return this.mode === 'run' && !this.tired && t - this.lostAt > 120 && f.phase === 'cruise' && !f.lagging && !this.heart.hot && !this.heart.high && Math.abs(g) < .02 && !this.climb && t - this.stopAt > 300 && f.t - f.hardAt > 300 && f.long > 1.5; }
   tick(t, dt, o) {
     const s = this.think(t, dt, o), f = this.friend; this.tire(t, dt, o.mine);
-    if (!s) return null; const [most, wait] = TALK[s.say] || [], key = s.say === 'caught' ? 'pass' : s.say, u = this.used[key] ||= { n: 0, at: -1e9 };
+    if (s?.say === 'start') s.say = this.first; if (!s) return null; const [most, wait] = TALK[s.say] || [], key = s.say === 'caught' ? 'pass' : s.say, u = this.used[key] ||= { n: 0, at: -1e9 };
     if (most !== undefined && (u.n >= most || t - u.at < (wait || 0) || CHAT.test(s.say) && t - this.spoke < 120)) { if (!s.sure) return null; const say = { say: 'dist', pick: s.pick ?? s.then[0][1] }; this.spoke = t; return say; } // 먼 거리는 말수를 아끼지 않는다
     u.n++; u.at = this.spoke = t; return s;
   }
@@ -294,7 +295,7 @@ class Buddy {
     if (lost && du.phase) { du.rest(t, 300); du.final = false; if (!f.soft) f.owe = f.d - this.plan; }
     if (lost) this.lostAt = t; // 신호가 고르지 않으면 승부를 걸지 않는다
     if (lost) { // 신호가 없거나 화면이 잠깐 멈췄다. 거리 차이를 그대로 두었다가 돌아오면 이어 간다
-      if (!this.dark) { this.kept = f.d - mine; this.left = mine; this.pacing = this.mode === 'run' && this.set ? f.avg || speed : 0; } this.dark += dt; this.mode = 'lost'; if (!live && !f.soft) my = Math.max(mine, this.left + this.pacing * (this.dark + 2)); this.kept += (Math.max(-3, Math.min(3, this.kept)) - this.kept) * Math.min(1, dt / 15); if (!this.set) f.d = mine + 2; else if (this.past) f.d = this.zero + this.past.at(t - this.late); else if (f.soft) f.d = mine + this.kept; else f.hold(dt, mine, speed, false);
+      if (!this.dark) { this.kept = f.d - mine; this.left = mine; this.pacing = this.mode === 'run' && this.set ? f.avg || speed : 0; } this.dark += dt; this.mode = 'lost'; if (!live && !f.soft) my = Math.max(mine, this.left + this.pacing * (this.dark + 2)); this.kept += (Math.max(-3, Math.min(3, this.kept)) - this.kept) * Math.min(1, dt / 15); if (!this.set) f.d = mine + SIDE; else if (this.past) f.d = this.zero + this.past.at(t - this.late); else if (f.soft) f.d = mine + this.kept; else f.hold(dt, mine, speed, false);
       if (this.dark > 12 && !live && this.ran) this.tell(t, 'lost', 180);
     } else {
       if (this.dark) { if (f.soft) f.d = mine + this.kept; f.was = mine; if (this.dark > 12 && this.said.lost > t - this.dark - 5) this.tell(t, 'found', 60); this.dark = 0; this.mode = 'run'; this.slowFor = this.stillFor = 0; }
@@ -311,7 +312,7 @@ class Buddy {
         this.plan += f.v * dt;
         if (this.mode !== 'run' || this.slowFor > 3 || hot || this.climb > 10 || g < -.03) { now = du.phase === 'final' || hot ? null : 'skip'; if (du.phase === 'final' || du.phase === 'sprint') du.final = false; du.rest(t, 420); this.after(f); }
       }
-      if (!this.set) { f.d = mine + 2; f.track(dt, mine, speed); }
+      if (!this.set) { f.d = mine + SIDE; f.track(dt, mine, speed); }
       else if (this.past) { f.d = this.zero + this.past.at(t - this.late); f.was = mine; }
       else if (over) f.d += this.mode === 'stop' ? 0 : f.beside(speed, f.d - mine, 1) * dt; // 완주한 뒤에는 옆에서 같이 간다
       else if (du.phase) { now = du.step(t, dt, f, mine, speed, left); if (!du.phase) this.after(f); this.queue = null; }
