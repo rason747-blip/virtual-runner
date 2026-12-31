@@ -160,30 +160,30 @@ static void pan(const Table *H, Pan *p, int kind, float gap, const float *in, fl
  * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
  * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-static struct { float k, thr, knee, ykneeDb, master, a[5]; float detector, gain, maxDiff; float d[2][1024]; int w; int init; } C;
-static float kneeCurve(float x, float k) { return x < C.thr ? x : C.thr + (1 - expf(-k * (x - C.thr))) / k; }
-static float saturate(float x) { return x < C.knee ? kneeCurve(x, C.k) : undB(C.ykneeDb + (dB(x) - 20) / 12); } // 문턱 -10 dB, 무릎 30 dB, 12:1
-static void compInit(void) {
-  C.thr = undB(-10); C.knee = undB(20); float lo = .1f, hi = 10000, k = 5, x = undB(20);
-  for (int i = 0; i < 15; i++) { float x2 = x * 1.001f, s = (dB(kneeCurve(x2, k)) - dB(kneeCurve(x, k))) / (dB(x2) - dB(x)); if (s < 1 / 12.f) hi = k; else lo = k; k = sqrtf(lo * hi); }
-  C.k = k; C.ykneeDb = dB(kneeCurve(C.knee, k)); C.master = powf(1 / saturate(1), .6f); C.gain = 1; C.maxDiff = -1; C.w = (int)(.006f * FA_RATE);
-  float f = .25f * FA_RATE, y1 = f * .09f, y2 = f * .16f, y3 = f * .42f, y4 = f * .98f;
-  C.a[0] = y1; C.a[1] = -1.5788320352845888f * y1 + 2.3305837032074286f * y2 - .9141194204840429f * y3 + .1623677525612032f * y4;
-  C.a[2] = .5334142869106424f * y1 - 1.272736789213631f * y2 + .9258856042207512f * y3 - .18656310191776226f * y4;
-  C.a[3] = .08783463138207234f * y1 - .1694162967925622f * y2 + .08588057951595272f * y3 - .00429891410546283f * y4;
-  C.a[4] = -.042416883008123074f * y1 + .1115693827987602f * y2 - .09764676325265872f * y3 + .028494263462021576f * y4; C.init = 1;
+typedef struct { float k, ratio, attack, release, thr, knee, ykneeDb, master, a[5]; float detector, gain, maxDiff; float d[2][1024]; int w; int init; } Comp;
+static float kneeCurve(const Comp *C, float x, float k) { return x < C->thr ? x : C->thr + (1 - expf(-k * (x - C->thr))) / k; }
+static float saturate(const Comp *C, float x) { return x < C->knee ? kneeCurve(C, x, C->k) : undB(C->ykneeDb + (dB(x) - dB(C->knee)) / C->ratio); } 
+static void compInit(Comp *C, float thr, float knee, float ratio, float attack, float release) {
+  C->thr = undB(thr); C->knee = undB(thr + knee); C->ratio = ratio; C->attack = attack; C->release = release; float lo = .1f, hi = 10000, k = 5, x = C->knee;
+  for (int i = 0; i < 15; i++) { float x2 = x * 1.001f, s = (dB(kneeCurve(C, x2, k)) - dB(kneeCurve(C, x, k))) / (dB(x2) - dB(x)); if (s < 1 / C->ratio) hi = k; else lo = k; k = sqrtf(lo * hi); }
+  C->k = k; C->ykneeDb = dB(kneeCurve(C, C->knee, k)); C->master = powf(1 / saturate(C, 1), .6f); C->gain = 1; C->maxDiff = -1; C->w = (int)(.006f * FA_RATE);
+  float f = release * FA_RATE, y1 = f * .09f, y2 = f * .16f, y3 = f * .42f, y4 = f * .98f;
+  C->a[0] = y1; C->a[1] = -1.5788320352845888f * y1 + 2.3305837032074286f * y2 - .9141194204840429f * y3 + .1623677525612032f * y4;
+  C->a[2] = .5334142869106424f * y1 - 1.272736789213631f * y2 + .9258856042207512f * y3 - .18656310191776226f * y4;
+  C->a[3] = .08783463138207234f * y1 - .1694162967925622f * y2 + .08588057951595272f * y3 - .00429891410546283f * y4;
+  C->a[4] = -.042416883008123074f * y1 + .1115693827987602f * y2 - .09764676325265872f * y3 + .028494263462021576f * y4; C->init = 1;
 }
-static void compress(float *l, float *r) {
-  if (!C.init) compInit(); const int pre = (int)(.006f * FA_RATE);
+static void compress(Comp *C, float *l, float *r) {
+  const int pre = (int)(.006f * FA_RATE);
   for (int at = 0; at < B; at += 32) {
-    if (!isfinite(C.detector)) C.detector = 1; float want = asinf(C.detector) / (.5f * PI), rate, diff = dB(C.gain / want);
-    if (want > C.gain) { C.maxDiff = -1; if (!isfinite(diff)) diff = -1; float x = .25f * (clampf(diff, -12, 0) + 12); rate = undB(5 / (C.a[0] + x * (C.a[1] + x * (C.a[2] + x * (C.a[3] + x * C.a[4]))))); }
-    else { if (!isfinite(diff)) diff = 1; if (C.maxDiff == -1 || C.maxDiff < diff) C.maxDiff = diff; rate = 1 - powf(.25f / fmaxf(.5f, C.maxDiff), 1 / (.003f * FA_RATE)); }
+    if (!isfinite(C->detector)) C->detector = 1; float want = asinf(C->detector) / (.5f * PI), rate, diff = dB(C->gain / want);
+    if (want > C->gain) { C->maxDiff = -1; if (!isfinite(diff)) diff = -1; float x = .25f * (clampf(diff, -12, 0) + 12); rate = undB(5 / (C->a[0] + x * (C->a[1] + x * (C->a[2] + x * (C->a[3] + x * C->a[4]))))); }
+    else { if (!isfinite(diff)) diff = 1; if (C->maxDiff == -1 || C->maxDiff < diff) C->maxDiff = diff; rate = 1 - powf(.25f / fmaxf(.5f, C->maxDiff), 1 / (C->attack * FA_RATE)); }
     for (int i = at; i < at + 32; i++) {
-      C.d[0][C.w] = l[i]; C.d[1][C.w] = r[i]; float in = fmaxf(fabsf(l[i]), fabsf(r[i])), att = in <= .0001f ? 1 : saturate(in) / in;
-      float rel = undB(fmaxf(2, -dB(att)) / (.0025f * FA_RATE)) - 1; C.detector = fminf(1, C.detector + (att - C.detector) * (att > C.detector ? rel : 1));
-      if (rate < 1) C.gain += (want - C.gain) * rate; else C.gain = fminf(1, C.gain * rate);
-      float g = C.master * sinf(.5f * PI * C.gain); int rd = (C.w - pre) & 1023; l[i] = C.d[0][rd] * g; r[i] = C.d[1][rd] * g; C.w = (C.w + 1) & 1023;
+      C->d[0][C->w] = l[i]; C->d[1][C->w] = r[i]; float in = fmaxf(fabsf(l[i]), fabsf(r[i])), att = in <= .0001f ? 1 : saturate(C, in) / in;
+      float rel = undB(fmaxf(2, -dB(att)) / (.0025f * FA_RATE)) - 1; C->detector = fminf(1, C->detector + (att - C->detector) * (att > C->detector ? rel : 1));
+      if (rate < 1) C->gain += (want - C->gain) * rate; else C->gain = fminf(1, C->gain * rate);
+      float g = C->master * sinf(.5f * PI * C->gain); int rd = (C->w - pre) & 1023; l[i] = C->d[0][rd] * g; r[i] = C->d[1][rd] * g; C->w = (C->w + 1) & 1023;
     }
   }
 }
@@ -241,7 +241,9 @@ static void block(void) {
     pan(H, &foot[0], 0, gap, steps[0], l1, r1); pan(H, &foot[1], 1, gap, steps[1], l3, r3); for (int i = 0; i < B; i++) { l1[i] += l3[i]; r1[i] += r3[i]; } pan(H, &head, 2, gap, voice, l2, r2); pan(H, &headV, 2, vgap, call, l4, r4);
   }
   for (int i = 0; i < B; i++) { float f = (i + 1.f) / B, g = bus0 + (bus * duck - bus0) * f, x = one ? 1 : 1 - (le0 + (lean - le0) * f), y = one ? 1 : 1 - (hl0 + (headLean - hl0) * f), q = 1 - (vl0 + (leanV - vl0) * f); outL[i] = l1[i] * g * x + l2[i] * y + l4[i] * q; outR[i] = r1[i] * g + r2[i] + r4[i]; } // 친구는 오른쪽에 있다
-  compress(outL, outR); for (int i = 0; i < B; i++) { outL[i] = soft(outL[i] * .85f); outR[i] = soft(outR[i] * .85f); } // 가장 큰 순간에도 찢어지지 않게
+  static Comp glue, cap; if (!glue.init) { compInit(&glue, -10, 30, 12, .003f, .25f); compInit(&cap, -3, 0, 20, .001f, .02f); }
+  compress(&glue, outL, outR); for (int i = 0; i < B; i++) { outL[i] *= 1.904f / cap.master; outR[i] *= 1.904f / cap.master; } compress(&cap, outL, outR); // 전체를 7 dB 키우고, 넘치는 순간만 좌우를 함께 눌러 방향이 흐려지지 않게 한다
+  for (int i = 0; i < B; i++) { outL[i] = soft(outL[i]); outR[i] = soft(outR[i]); } // 가장 큰 순간에도 찢어지지 않게
 }
 void fa_render(float *l, float *r, int n) {
   while (n > 0) { if (!left) { block(); left = B; } int k = n < left ? n : left; memcpy(l, outL + B - left, k * sizeof *l); memcpy(r, outR + B - left, k * sizeof *r); l += k; r += k; n -= k; left -= k; }
