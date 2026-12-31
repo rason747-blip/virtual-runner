@@ -10,7 +10,7 @@ function metres(a, b) {
 class Tracker {
   constructor(goalPace) { // 초/km
     this.goal = goalPace; this.fixed = 0; this.tail = 0; this.speed = 0; this.quick = 0; this.alt = null; // quick: 화면에 쓰는 speed 보다 빨리 따라가는 속도. 소리의 자리에 쓴다
-    this.flow = 0; this.flowOk = true; // 마지막 확정 지점부터 속도로 잰 거리
+    this.sped = false; this.flow = 0; this.flowOk = true; // sped: 이 휴대폰이 속도를 제대로 알려 준 적이 있음. flow: 마지막 확정 지점부터 속도로 잰 거리
     this.moved = 0; this.since = null; this.anchor = null; this.last = null; this.recent = [];
   }
   start(t) { this.since = t; }
@@ -28,9 +28,11 @@ class Tracker {
     const dt = (p.t - this.last.t) / 1000;
     if (dt <= 0) return false;
     const d = metres(this.anchor, p), sinceAnchor = (p.t - this.anchor.t) / 1000;
-    if (d > RUN.maxSpeed * sinceAnchor + p.acc * .5) return false; // 위치가 튄 값
+    if (p.speed > 1) this.sped = true;
     if (p.speed !== null && p.speed >= 0 && dt <= 3) this.flow += p.speed * dt; else this.flowOk = false;
-    const est = this.flowOk ? d * .25 + this.flow * .75 : d; // 위치만 이으면 흔들림만큼 길어지므로 속도로 잰 거리를 더 믿는다
+    const leap = this.sped && this.flowOk && d > this.flow * 1.5 + 10; // 속도는 그대로인데 위치만 튀었다. 튄 만큼은 버리고 속도로 잰 거리만 더한다
+    if (!leap && d > RUN.maxSpeed * sinceAnchor + p.acc * .5) return false; // 위치가 튄 값
+    const est = leap ? this.flow : this.flowOk ? d * .25 + this.flow * .75 : d; // 위치만 이으면 흔들림만큼 길어지므로 속도로 잰 거리를 더 믿는다
     if (d >= Math.max(RUN.minMove, p.acc * .8)) { this.fixed += est; this.tail = 0; this.anchor = p; this.flow = 0; this.flowOk = true; } else this.tail = est;
     this.last = p;
     if (p.alt !== null) this.alt = this.alt === null ? p.alt : this.alt + (p.alt - this.alt) * .1;
