@@ -5,7 +5,7 @@
   const all = [...document.body.querySelectorAll('*')], at = new Map(all.map((e, i) => [e, i])), id = e => at.has(e) ? at.get(e) : -1;
   // 페이스는 휴대폰이 잰다. 시계는 연결 코드로만 잇고(시작, 멈춤, 심박수), 블루투스 부분은 숨긴다
   const css = document.createElement('style'); css.textContent = '#modeT,[data-k=mode],#gear>h2:first-of-type,.line:has(#ble),#any,#gear>details:not(:has(#code)){display:none!important}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input{-webkit-user-select:text;user-select:text}'; document.head.append(css);
-  document.querySelector('#gear summary').textContent = '위치, 걸음, 시계 연결';
+  document.querySelector('#rGear b').textContent = document.querySelector('#pGear h2').textContent = '위치, 걸음, 시계';
   const nodes = all.map(e => [e.localName, e.id, { ...e.dataset }, id(e.parentElement), id(e.previousElementSibling), e.hidden, !!e.disabled, e.children.length ? '' : e.textContent]);
   window.ops = list => { for (const [i, p, v] of list) {
     if (i < 0) { scrollTo(0, 0); continue; } const e = all[i], [k, n] = p.split(':');
