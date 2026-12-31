@@ -140,3 +140,6 @@ const Share = {
     } catch { return null; }
   },
 };
+
+// 목표와 실제로 달린 페이스가 많이 다를 때 권할 다음 목표. 오늘보다 조금 빠르게, 5초 단위로. 비슷하면 null
+function nextGoal(goal, mine) { const to = Math.max(180, Math.min(630, Math.floor(mine / 5) * 5)); return Math.abs(mine - goal) > goal * .04 && Math.abs(to - goal) >= 10 ? to : null; }
