@@ -8,6 +8,8 @@
     mins: { from: 10, step: 5, n: 59, big: 4, name: v => v, read: () => +$('mins').textContent, less: '[data-n="-5"]', more: '[data-n="5"]' },
     reps: { from: 2, step: 1, n: 29, big: 4, off: 2, name: v => v, read: () => +$('reps').textContent, less: '[data-r="-1"]', more: '[data-r="1"]' },
     cad: { from: 150, step: 1, n: 61, big: 10, name: v => v, read: () => +$('cad').textContent, less: '[data-c="-1"]', more: '[data-c="1"]' },
+    zlo: { from: 80, step: 1, n: 121, big: 10, name: v => v, read: () => +$('zlo').textContent, less: '[data-y="-1"]', more: '[data-y="1"]' },
+    zhi: { from: 80, step: 1, n: 121, big: 10, name: v => v, read: () => +$('zhi').textContent, less: '[data-z="-1"]', more: '[data-z="1"]' },
     max: { from: 140, step: 5, n: 17, big: 4, name: v => v, read: () => +$('max').textContent, less: '[data-b="-5"]', more: '[data-b="5"]' }
   };
   // 숫자나 메뉴가 바뀔 때마다 톡. 앱에서는 아이폰 진동, 안드로이드 웹에서는 진동.

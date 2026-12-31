@@ -1,8 +1,8 @@
 # 빌드업 화면의 푸른 트랙을 그린다. 실제 우레탄 바닥과 잔디 사진(CC0)을 바닥에 깔고, 휘어지는 레인을 원근에 맞춰 얹는다
-# 쓰는 법: python curve.py <받은 사진이 있는 곳> <내보낼 곳> [gold]   gold 를 붙이면 인터벌 화면의 황금색 직선 트랙
+# 쓰는 법: python curve.py <받은 사진이 있는 곳> <내보낼 곳> [gold]   gold 를 붙이면 인터벌 화면의 황금색 직선 트랙, green 은 존2 화면의 비스듬한 초록 트랙
 import sys,numpy as np
 from PIL import Image
-I,O=sys.argv[1]+'/',sys.argv[2]+'/';GOLD='gold' in sys.argv[3:]
+I,O=sys.argv[1]+'/',sys.argv[2]+'/';GREEN='green' in sys.argv[3:];GOLD=GREEN or 'gold' in sys.argv[3:]
 def blur(x,s):
     f=[np.fft.fftfreq(n) for n in x.shape];return np.fft.ifft2(np.fft.fft2(x)*np.exp(-2*(np.pi*s)**2*(f[0][:,None]**2+f[1]**2))).real
 lum=lambda n:np.asarray(Image.open(I+n).convert('RGB')).astype(float)@[.3,.59,.11]
@@ -26,7 +26,9 @@ if GOLD:H,HI,TOP,END=2100,4.6,2.6,59.5
 H0,H=H,2560 # 구도는 H0 로 잡고 발밑 쪽으로 더 그려 둔다. 주소창 뒤까지 덮고도 남아야 한다
 F=H0/2/np.tan(np.radians((END-TOP)/2));P=np.radians((END+TOP)/2)
 y,x=np.mgrid[0:H*S,0:W*S]/S+.25;a=(x-W/2)/F;b=(y-H0/2)/F
-dy=-np.sin(P)-b*np.cos(P);dz=np.cos(P)-b*np.sin(P);k=HI/-dy;X,Z=a*k,dz*k;px=k/F # 바닥 위의 자리(m)와 한 점의 크기
+dy=-np.sin(P)-b*np.cos(P);dz=np.cos(P)-b*np.sin(P);k=HI/-dy;X,Z=a*k,dz*k
+if GREEN:w=np.radians(17);X,Z=X*np.cos(w)-Z*np.sin(w)+3.1,X*np.sin(w)+Z*np.cos(w) # 레인이 비스듬히 흐른다
+px=k/F # 바닥 위의 자리(m)와 한 점의 크기
 C,R0=(18.6,17.5),17.2;r=np.hypot(X-C[0],Z-C[1]);th=np.degrees(np.arctan2(Z-C[1],X-C[0]))%360
 rng=np.random.default_rng(7)
 def cloud(n,sx,sy): # 이어 붙여도 표가 나지 않는 불규칙한 얼룩. sx, sy 가 다르면 한쪽으로 길쭉하다
@@ -41,14 +43,14 @@ sun=(x/W-.5)*.5-(y/H0-.42)*.55 # 오른쪽 위에서 드는 빛
 if GOLD:sun,wide,run=sun*.45,wide*.38,run*.45
 tone=1+.022*wide+.016*run+.022*lane+.26*sun+(.085*B+.06*G1 if GOLD else .15*B+.10*G1)
 hue=.5+.17*G2+.04*wide+.09*mid+.035*run+.25*sun
-C3=np.array([[198,132,14],[219,155,24],[236,180,52]] if GOLD else [[14,80,146],[22,112,172],[50,146,194]]);col=np.stack([np.interp(hue,[0,.5,1],C3[:,k]) for k in range(3)],-1)*tone[...,None]
-pale=np.clip((G3-1.25)*1.3,0,1)[...,None]*.42;col=col*(1-pale)+np.array([250,214,112] if GOLD else [118,182,212])*pale # 드문드문 바랜 알갱이
-dark=np.clip((-G3-1.35)*1.3,0,1)[...,None]*.40;col=col*(1-dark)+np.array([150,88,6] if GOLD else [8,44,84])*dark
+C3=np.array([[26,92,58],[40,122,78],[74,152,104]] if GREEN else [[198,132,14],[219,155,24],[236,180,52]] if GOLD else [[14,80,146],[22,112,172],[50,146,194]]);col=np.stack([np.interp(hue,[0,.5,1],C3[:,k]) for k in range(3)],-1)*tone[...,None]
+pale=np.clip((G3-1.25)*1.3,0,1)[...,None]*.42;col=col*(1-pale)+np.array([140,196,158] if GREEN else [250,214,112] if GOLD else [118,182,212])*pale # 드문드문 바랜 알갱이
+dark=np.clip((-G3-1.35)*1.3,0,1)[...,None]*.40;col=col*(1-dark)+np.array([14,56,36] if GREEN else [150,88,6] if GOLD else [8,44,84])*dark
 START,FAR,BEND=9.2,50,30;LW=.075;rough=.0022*G1+.0022*G3 # 칠의 가장자리는 알갱이를 따라 우툴두툴하다
 near=np.abs(n-np.round(n))*1.22;cov=lambda d,half:np.clip((half-d+rough)/px+.5,0,1)
 if GOLD:
-    line=np.maximum(cov(near,LW/2)*(np.abs(n-40)<4.1),cov(np.abs(Z-START),LW/2))
-    for k in range(5):d=np.abs(np.hypot(X-BEND,Z-FAR)-BEND+1.22*k);line=np.maximum(line,cov(d,LW/2)*(Z<FAR)*(X>0)*(Z>START+3)) # 저 멀리 오른쪽으로 갈라지는 곡선 주로
+    line=np.maximum(cov(near,LW/2)*(np.abs(n-40)<(40 if GREEN else 4.1)),cov(np.abs(Z-START),LW/2))
+    for k in range(0 if GREEN else 5):d=np.abs(np.hypot(X-BEND,Z-FAR)-BEND+1.22*k);line=np.maximum(line,cov(d,LW/2)*(Z<FAR)*(X>0)*(Z>START+3)) # 저 멀리 오른쪽으로 갈라지는 곡선 주로
 else:
   line=cov(near,LW/2)*(r>R0-.1)*(n<8.1) # 레인은 여덟 개
   for j,d in enumerate([212,206,199,193,226,232,219,186]): # 레인마다 어긋난 출발선
@@ -68,4 +70,4 @@ m=0 if GOLD else np.clip((R0-.13-r+.012*tuft+.014*T2)/np.maximum(px,.012)+.5,0,1
 sh=0 if GOLD else np.exp(-np.maximum(R0-.13-r,0)/.10)[...,None]*.22;col=col*(1-m)+gr*(1-sh)*m # 풀이 테두리를 들쭉날쭉 덮는다
 col=255*(1-(1-np.clip(col*np.array([1.055,1.05,1.03]),0,255)/255)**1.07)+np.array([5,4,0])*np.clip(.5+sun,0,1)[...,None] # 화창한 여름 볕
 col=col.reshape(H,S,W,S,3).mean((1,3))
-Image.fromarray(np.clip(col,0,255).astype('u1')).save(O+('gold.jpg' if GOLD else 'blue.jpg'),quality=74,optimize=True,progressive=True)
+Image.fromarray(np.clip(col,0,255).astype('u1')).save(O+('green.jpg' if GREEN else 'gold.jpg' if GOLD else 'blue.jpg'),quality=74,optimize=True,progressive=True)
