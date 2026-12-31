@@ -112,7 +112,7 @@ class FriendSound {
     if (!this.bags[k].length) this.bags[k] = L.map((x, i) => i); // 모두 걸러지면 있는 말을 그대로 쓴다(밤길 안내)
     this.hush(); const i = pick ?? this.bags[k].pop(), t = this.ac.currentTime; this.duck.gain.setTargetAtTime(this.low(), t, .12); const wait = this.gasp(t, this.voice);
     const list = [[k, i], ...(pace ? [['pace', Math.round((pace - 190) / 10)]] : []), ...(then || [])].filter(([a, b]) => this.map[this.voice][a]?.[b]); let at = t + wait;
-    const far = Math.abs(this.gap) > 15 && this.buf[this.voice + '3'] !== undefined, loud = (a, b) => far && this.shout?.[this.voice][a]?.[b]; // 멀면 외친다
+    const far = Math.abs(this.other ? this.far : this.gap) > 15 && /* 다음 사람이 옆에 있어도 친구와의 거리로 정한다 */ this.buf[this.voice + '3'] !== undefined, loud = (a, b) => far && this.shout?.[this.voice][a]?.[b]; // 멀면 외친다
     const all = list.map(([a, b]) => { const x = loud(a, b), c = x || this.map[this.voice][a][b], s = this.clip(this.buf[this.voice + (x ? '3' : this.more[a] ? '2' : '')], c, at, 1, 1, this.talk); at += c[1] + .08; return s; }), s = all.at(-1);
     this.before = all.slice(0, -1); this.hailing = false; return this.speak(s, list.map(([a, b]) => (loud(a, b) ? this.shout : this.map).lines[a][b]).join(' '));
   }
