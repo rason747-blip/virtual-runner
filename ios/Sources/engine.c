@@ -209,7 +209,7 @@ static void block(void) {
   GO(breath, lv * clampf((1.8f + 5.7f * U - gap) / (1.2f + 3 * U), 0, 1) * .92f / (1 + fmaxf(0, a - .5f) / (gap < 0 ? 5 : 3.5f)) * (1 - .88f * Q) * (1 + .25f * P + .25f * V), .1f); GO(hey, 1.15f / (1 + fminf(a, 40) / 28), .1f); GO(talk, (gQuiet ? .8f : 1.15f) / (1 + fminf(aV, 15) / 28) / (1 + fmaxf(0, fminf(aV, 15) - 12) / 24) * 15 / fmaxf(aV, 15), .1f);
   if (!on) next = .1 * FA_RATE;
   static int landed = -1; int mouth = talking && (!other || hailing); // 입은 하나다. 말하기 직전에 내쉬던 숨을 거두고 짧게 들이쉰다
-  if (mouth && !spoke) { int busy = lastOut == 0; for (int s = 0; s < 24; s++) if (shots[s].buf && shots[s].kind == 2 && !shots[s].in) { if (shots[s].pos < .2f * FA_RATE) busy = 1; shots[s].cut = 1; } if (busy) lastOut = 0; int k = FA_IN + (male ? 3 : 0), i = busy || !on || gGap > 8 ? -1 : shortIn(k); if (i >= 0) { play(k, i, 0, .5f, 1.12f, 2); lastOut = 0; } } // 앞의 숨이 들숨이었으면 또 들이쉬지 않는다
+  if (mouth && !spoke) { int busy = lastOut == 0; for (int s = 0; s < 24; s++) if (shots[s].buf && shots[s].kind == 2 && !shots[s].in) { if (shots[s].pos < .07f * FA_RATE) busy = 1; shots[s].cut = 1; } if (busy) lastOut = 0; int k = FA_IN + (male ? 3 : 0), i = busy || !on || gGap > 8 ? -1 : shortIn(k); if (i >= 0) { play(k, i, 0, .5f, 1.12f, 2); lastOut = 0; } } // 앞의 숨이 들숨이었으면 또 들이쉬지 않는다
   spoke = mouth; // 말하는 동안에도 박자는 계속 세고, 말이 끝나면 앞서 쉰 숨의 반대쪽 차례부터 잇는다
   while (on && next < B) { // 다음 발걸음
     int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = fmaxf(gEffort, .85f * U), bend = 1 + .06f * V * tanhf(gap), want = gHeard; sway = sway * .9f + (rnd() - .5f) * .06f; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다

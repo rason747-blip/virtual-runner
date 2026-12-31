@@ -1,5 +1,5 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '8', NEW = { 'sfx.mp3': '20', 'sounds.json': '21', 'f.mp3': '9', 'm.mp3': '9', 'shout.json': '10', 'shout-m.mp3': '10', 'shout-f.mp3': '10', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '10', 'lead-f.mp3': '10', 'lead-m.mp3': '10', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
+const VER = '8', NEW = { 'sfx.mp3': '20', 'sounds.json': '22', 'f.mp3': '9', 'm.mp3': '9', 'shout.json': '10', 'shout-m.mp3': '10', 'shout-f.mp3': '10', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '10', 'lead-f.mp3': '10', 'lead-m.mp3': '10', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
 const GUST = 1.2; // 바람의 크기
 const LAND = .035; // 발소리 녹음에서 발이 땅에 닿는 순간(초)
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
@@ -121,7 +121,7 @@ class FriendSound {
   gasp(t, v) {
     if (this.other && v === this.voice) return .05; // 옆에서 숨 쉬는 사람은 다음 사람이다. 친구는 멀리서 외친다
     const b = this.last; if (b?.in) return Math.max(.05, Math.min(.45, b.end - t - .12)); if (b) b.g.gain.setTargetAtTime(0, t, .03);
-    if (b && t < b.at + .2) { b.in = true; b.end = t; return .05; } // 날숨이 막 나오려던 참이면 그 숨으로 말한다
+    if (b && t < b.at + .07) { b.in = true; b.end = t; return .05; } // 날숨이 아직 들리기 전이면 그 숨으로 말한다
     if (!this.on || this.gap > 8) return .05; this.last = { g: { gain: { setTargetAtTime() {} } }, in: true, at: t, end: t + .4 }; const B = this.map.breath[v].in, h = B.length / 2, S = (this.hard ? B.slice(h) : B.slice(0, h)).sort((a, b) => a[1] - b[1]).slice(0, 3); this.clip(this.buf.sfx, this.one(S), t, .5, 1.12, this.breath); return .34; // 짧게 쉰 숨 가운데 하나
   }
   low() { return .6 + .25 * Math.exp(-Math.abs(this.at) / 3); } // 말하는 동안 발소리를 낮추는 정도. 바로 옆에서는 조금만 낮춰야 말이 해설처럼 뜨지 않는다
