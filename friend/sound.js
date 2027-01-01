@@ -1,5 +1,5 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '8', NEW = { 'sfx.mp3': '21', 'sounds.json': '24', 'f.mp3': '10', 'm.mp3': '9', 'shout.json': '12', 'shout-m.mp3': '10', 'shout-f.mp3': '12', 'ears-1.bin': '15', 'ears-2.bin': '15', 'ears-3.bin': '15', 'ears-4.bin': '15', 'ears-5.bin': '15', 'lead.json': '14', 'lead-f.mp3': '13', 'lead-m.mp3': '13', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
+const VER = '8', NEW = { 'sfx.mp3': '21', 'sounds.json': '24', 'f.mp3': '10', 'm.mp3': '9', 'shout.json': '12', 'shout-m.mp3': '10', 'shout-f.mp3': '12', 'ears-1.bin': '16', 'ears-2.bin': '16', 'ears-3.bin': '16', 'ears-4.bin': '16', 'ears-5.bin': '16', 'lead.json': '14', 'lead-f.mp3': '13', 'lead-m.mp3': '13', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
 const GUST = 1.2; // 바람의 크기
 const LAND = .035; // 발소리 녹음에서 발이 땅에 닿는 순간(초)
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
@@ -74,9 +74,9 @@ class FriendSound {
     const a = Math.abs(this.at), h = this.heard ?? a, t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), z = -this.at;
     const aV = Math.abs(this.atV), dim = z => Math.max(0, Math.min(1, (z - .2) / 1.5)), back = dim(z); // 뒤는 귓바퀴에 가려 어둡다. 앞의 밝기는 귀 울림 표에 들어 있다
     if (this.table) for (const x of [this.feet[0].spot, this.feet[1].spot, this.head]) x.move(this.table, this.at); if (this.table) this.headV.move(this.table, this.atV);
-    const aside = g => { const u = Math.max(0, Math.min(1, g / 5)); return 1 - u * u * (3 - 2 * u); }, off = aside(this.at); // 앞으로 갈수록 정면으로 모인다
-    this.lean.set(this.side * off * (.6 + .2 * V) / (1 + a / 5), t); this.headLean.set(this.side * off * (.5 + .25 * V) / (1 + a / 6), t); set(this.wind.frequency, 350 + 1150 * V); this.leanV.set(this.side * aside(this.atV) * (.5 + .25 * V) / (1 + aV / 6), t); set(this.toneV.gain, -7 * dim(-this.atV)); set(this.gust.gain, L * GUST * V * V * (this.quiet ? .7 : 1)); set(this.tone.gain, -7 * back); for (const f of this.feet) { set(f.dull.gain, -6 * back); set(f.low.frequency, Math.max(1100, 14000 / (1 + h / (12 + 6 * H))) * (1 - .4 * W * (1 - H))); set(f.deep.gain, 4 * W + (3 - 2 * W) * V); }
-    set(this.breath.gain, L * Math.max(0, Math.min(1, (1.8 + 5.7 * H - this.at) / (1.2 + 3 * H))) * .92 / (1 + Math.max(0, a - .5) / (z > 0 ? 5 : 3.5)) * (1 - .88 * Q) * (1 + .25 * P + .25 * V));
+    const aside = g => { const u = Math.max(0, Math.min(1, g / 3)); return 1 - u * u * (3 - 2 * u); }, off = aside(this.at); // 앞으로 갈수록 정면으로 모인다
+    this.lean.set(this.side * off * (.6 + .2 * V) / (1 + a / 5), t); this.headLean.set(this.side * off * (.5 + .25 * V) / (1 + a / 6), t); set(this.wind.frequency, 350 + 1150 * V); this.leanV.set(this.side * aside(this.atV) * (.5 + .25 * V) / (1 + aV / 6), t); set(this.toneV.gain, -7 * dim(-this.atV)); set(this.gust.gain, L * GUST * Math.max(V * V, .3 * P * P) * (this.quiet ? .7 : 1)); set(this.tone.gain, -7 * back); for (const f of this.feet) { set(f.dull.gain, -6 * back); set(f.low.frequency, Math.max(1100, 14000 / (1 + h / (12 + 6 * H))) * (1 - .4 * W * (1 - H))); set(f.deep.gain, 4 * W + (3 - 2 * W) * V); }
+    set(this.breath.gain, L * Math.max(0, Math.min(1, (1.8 + 5.7 * H + 2.6 * P - this.at) / (1.2 + 3 * H))) * .92 / (1 + Math.max(0, a - .5) / (z > 0 ? 5 : 3.5)) * (1 - .88 * Q) * (1 + .25 * P + .25 * V));
     const r = Math.max(0, Math.min(1, (aV - 8) / 40)); set(this.thin.frequency, 80 + 340 * r); set(this.edge.gain, 4 * r); set(this.air.frequency, 14000 - 9000 * r);
     set(this.hey.gain, 1.15 / (1 + Math.min(a, 40) / 28)); set(this.talk.gain, (this.quiet ? .8 : 1.15) / (1 + Math.min(aV, 15) / 28) / (1 + Math.max(0, Math.min(aV, 15) - 12) / 24) * 15 / Math.min(100, Math.max(aV, 15))); // 외치는 15m 부터는 실제처럼 거리에 반비례한다. 100m 부터는 달리면서도 들리게 더 줄이지 않는다
   }
@@ -88,7 +88,7 @@ class FriendSound {
     while (this.nextStep < now + .16) {
       const t = this.nextStep, still = !this.cad, H = this.hunt, V = this.win, E = Math.max(this.effort, .85 * H), W = this.warm, P = this.brush, R = Math.random;
       this.sway = this.sway * .9 + (R() - .5) * .06; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다
-      const N = this.other, l = this.level * (this.firm ? c4(this.foot) : 1 + this.sway) * (1 + .12 * V) / Math.pow(1 + (this.heard ?? Math.abs(this.gap)) / (5 + 3 * H), 1), left = this.foot % 2, iv = still ? .85 : 60 / this.cad, low = this.feet[left].low, bend = 1 + .06 * V * Math.tanh(this.at); // 다가올 때 높고 지나가면 낮다
+      const N = this.other, l = this.level * (this.firm ? c4(this.foot) : 1 + this.sway) * (1 + .12 * V) / Math.pow(1 + (this.heard ?? Math.abs(this.gap)) / (5 + 3 * H), 1), left = this.foot % 2, iv = still ? .85 : 60 / this.cad, low = this.feet[left].low, bend = 1 + .06 * (2 * V - P) * Math.tanh(this.at); // 다가올 때 높고 지나가면 낮다
       if (!still) { // 멈춰 서 있을 때는 숨소리만 낸다
       // 진짜로 달린 녹음을 걸음 순서 그대로 이어 쓴다. 이따금 다른 자리로 건너뛰되 왼발과 오른발은 지킨다
       const S = N ? this.map.step2 : this.map.step; if (this.walk === null || --this.left < 0) { this.left = 10 + Math.floor(R() * 20); this.walk = 2 * Math.floor(R() * S.length / 2) + left; }

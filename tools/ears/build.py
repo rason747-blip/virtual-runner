@@ -6,7 +6,7 @@ P,STEP,TF,TH=89,.12,224,480
 old=open(F+'ios/js/hrtf.bin','rb').read() if __import__('os').path.exists(F+'ios/js/hrtf.bin') else open('old.bin','rb').read();open('old.bin','wb').write(old)
 O=np.frombuffer(old,'<i2',offset=12).reshape(107,2,2,296)*struct.unpack('<f',old[8:12])[0]
 bandp=lambda h:sum((np.abs(np.fft.rfft(x,N))**2)[(f>200)&(f<8000)].mean() for x in h)
-KEEP,BAND,WB,NEAR,FROM,TO,END,FG=1,1,.4,1,0,5,.1,1.6 # 앞뒤 차이를 키우는 정도, 앞뒤 음 높이, 앞과 뒤에서 옆으로 벌어지는 정도
+KEEP,BAND,WB,NEAR,FROM,TO,END,FG=1,1,.4,1,0,3,.1,1.6 # 앞뒤 차이를 키우는 정도, 앞뒤 음 높이, 앞과 뒤에서 옆으로 벌어지는 정도
 bump=lambda c,w:np.exp(-.5*(np.log2(np.maximum(f,1)/c)/w)**2)
 FRONT=(2*bump(420,.45)+3.5*bump(4200,.5)-2*bump(1100,.4))/8.686;BACK=(3*bump(1150,.45)-4*bump(4200,.55)-1*bump(420,.4))/8.686 # 사람이 앞, 뒤로 느끼는 음 높이(Blauert)
 def side(g): # 앞의 친구는 정면으로 모이고, 뒤의 친구는 오른쪽 어깨 너머로 벌어진다. 화면(app.js)의 자리도 이 길을 따른다

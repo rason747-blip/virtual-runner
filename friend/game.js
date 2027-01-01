@@ -66,7 +66,7 @@ class Reps {
 //   pass 추월: 앞뒤가 바뀔 때 귀 옆을 한 번에 스쳐 지나간다. at 은 소리로 들려줄 자리로, 실제와 많아야 3m 남짓 다르고 곧 같아진다
 //   hunt 쫓는 맛: 앞선 친구와 거리가 줄고 있을 때 차오른다(14m 안). 제친 뒤에도 잠시 남아 친구가 등 뒤에서 버틴다
 //   win 제치는 순간: 내가 앞지를 때만 바람이 앞에서 뒤로 귀를 스친다. 추월당할 때는 없다
-const FEEL = { lead: .6, reach: 14, proud: 7, warm: 240, cool: 5, calm: 150, rest: 150, back: 60, sweep: 1.8, edge: .9, wide: 1.9 };
+const FEEL = { lead: .6, reach: 14, proud: 7, warm: 240, cool: 5, calm: 150, rest: 150, back: 60, sweep: 1.8, edge: .9, rear: 1.4, wide: 1.9, arc: 2.4, front: 3.4 };
 class Feel {
   constructor() { this.warm = this.calm = this.pass = this.still = this.side = this.off = this.sweep = this.hunt = this.win = this.proud = 0; this.base = this.lag = null; this.at = 0; this.last = 99; this.was = null; }
   // 소리가 나기까지 걸리는 시간만큼 앞을 내다본 거리. d 는 상대가 달린 거리, v 는 내 속도
@@ -82,12 +82,14 @@ class Feel {
     const quiet = this.still > FEEL.calm && (this.still - FEEL.calm) % (FEEL.rest + FEEL.back) < FEEL.rest ? 1 : 0; this.calm += (quiet - this.calm) * (1 - Math.exp(-(quiet ? q / 15 : s / 2)));
     // 앞(1)에서 뒤(-1)로, 또는 그 반대로 넘어갈 때. 옆자리에서 조금 흔들리는 것은 추월로 보지 않는다
     if (Math.abs(gap) > 2 && !this.sweep) this.side = Math.sign(gap);
-    if (this.side && !this.sweep && gap * this.side < -.4) { if (run && Math.abs(gap) < 6 && this.last > 20) { this.sweep = .001; this.from = this.at; this.to = -this.side * FEEL.wide; this.last = 0; } this.side = 0; }
+    if (this.side && !this.sweep && gap * this.side < -.4) { if (run && Math.abs(gap) < 6 && this.last > 20) { this.sweep = .001; this.from = this.at; this.to = this.side < 0 ? FEEL.front : -FEEL.wide; this.last = 0; } this.side = 0; }
     if (this.sweep) {
-      this.sweep = Math.min(1, this.sweep + s / FEEL.sweep); const x = this.sweep; this.at = this.from + (this.to - this.from) * x * x * (3 - 2 * x); this.pass = Math.sin(Math.PI * x); this.off = this.at - gap; if (x >= 1) this.sweep = this.pass = 0;
+      const ahead = this.to > 0; this.sweep = Math.min(1, this.sweep + s / (ahead ? FEEL.arc : FEEL.sweep)); const x = this.sweep, y = x * x * (3 - 2 * x), A = Math.asinh(this.from / .9);
+      this.at = ahead ? .9 * Math.sinh(A + (Math.asinh(this.to / .9) - A) * (x + y) / 2) : this.from + (this.to - this.from) * y; // 나를 앞지를 때는 오른쪽 어깨에서 정면까지 고른 빠르기로 돌아 나간다
+      this.pass = Math.sin(Math.PI * x); this.off = this.at - gap; if (x >= 1) this.sweep = this.pass = 0;
     } else {
-      const hold = this.side && this.last > 20 && gap * this.side < FEEL.edge ? this.side * FEEL.edge - gap : 0; // 넘어가기 전까지는 어깨 바로 앞이나 뒤에 둔다
-      this.off += (hold - this.off) * (1 - Math.exp(-s / (Math.abs(hold) > Math.abs(this.off) ? .5 : 6))); if (Math.abs(this.off) < .02) this.off = 0; this.at = gap + this.off;
+      const E = this.side < 0 ? FEEL.rear : FEEL.edge, hold = this.side && this.last > 20 && gap * this.side < E ? this.side * E - gap : 0; // 넘어가기 전까지는 어깨 바로 앞이나 오른쪽 뒤에 둔다
+      this.off += (hold - this.off) * (1 - Math.exp(-s / (Math.abs(hold) > Math.abs(this.off) ? .5 : this.to > 0 ? 10 : 6))); if (Math.abs(this.off) < .02) this.off = 0; this.at = gap + this.off;
     }
     gap = raw; // 거친 숨은 내다보지 않은 거리로 정한다. 나란히 뛸 때 헛나오지 않게
     this.lag ??= gap; this.behind = Math.max(gap, (this.behind ?? gap) + (gap - (this.behind ?? gap)) * (1 - Math.exp(-q / 60))); this.lag += (gap - this.lag) * (1 - Math.exp(-s / 5)); this.win = this.sweep && this.to < 0 ? this.pass : 0; this.proud = !run ? 0 : this.win ? 1 : this.proud * Math.exp(-s / FEEL.proud);
