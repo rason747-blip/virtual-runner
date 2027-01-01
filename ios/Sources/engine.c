@@ -202,7 +202,7 @@ static void block(void) {
   float steps[2][B] = { { 0 } }, l3[B], r3[B], voice[B] = { 0 }, said[B] = { 0 }, talking = 0, hailing = 0, a, l1[B], r1[B], l2[B], r2[B], l4[B] = { 0 }, r4[B] = { 0 }; int on = gOn, firm = gFirm, male = gMale, one = gOne, other = gOther;
   for (int i = 0; i < 12; i++) { int s = atomic_load_explicit(&words[i].state, memory_order_acquire); if (s == 2) atomic_store_explicit(&words[i].state, 3, memory_order_release); else if (s == 1) { talking = 1; if (words[i].hey) hailing = 1; } }
 #define GO(v, to, sec) v += ((to) - v) * (1 - expf(-B / (FA_RATE * (sec))))
-  GO(near, gHeard, .1f); float lv = gLevel; if (lv > 0) GO(gap, gGap, .15f); else gap = gGap; if (other) GO(vgap, gFar, .15f); else vgap = gap; float aV = fabsf(vgap); float W = gWarm, U = gHunt, V = gWin, Q = gCalm * (1 - U), P = gPass; a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
+  GO(near, fminf(gHeard, 100), .1f); float lv = gLevel; if (lv > 0) GO(gap, gGap, .15f); else gap = gGap; if (other) GO(vgap, gFar, .15f); else vgap = gap; float aV = fabsf(vgap); float W = gWarm, U = gHunt, V = gWin, Q = gCalm * (1 - U), P = gPass; a = fabsf(gap); float z = -gap, back = clampf((z - .2f) / 1.5f, 0, 1); // 뒤는 귓바퀴에 가려 어둡고 앞은 밝다
   float b0 = breath, t0 = talk, y0 = hey, bus0 = bus * duck, le0 = lean, hl0 = headLean, vl0 = leanV;
   GO(bus, on ? gQuiet ? .7f : 1 : 0, .15f); GO(duck, talking ? .6f + .25f * expf(-a / 3) : 1, talking ? .12f : .3f); { float u = clampf(gap / 3, 0, 1), off = 1 - u * u * (3 - 2 * u); GO(lean, off * (.6f + .2f * V) / (1 + a / 5), .1f); GO(headLean, off * (.5f + .25f * V) / (1 + a / 6), .1f); u = clampf(vgap / 3, 0, 1); GO(leanV, (1 - u * u * (3 - 2 * u)) * (.5f + .25f * V) / (1 + aV / 6), .1f); } // 앞으로 갈수록 정면으로 모인다
   GO(toneDb, -7 * back, .1f); GO(toneDbV, -7 * clampf((-vgap - .2f) / 1.5f, 0, 1), .1f); GO(dullDb, -6 * back, .1f); GO(lowHz, fmaxf(1100, 14000 / (1 + near / (12 + 6 * U))) * (1 - .4f * W * (1 - U)), .1f); GO(deepDb, 4 * W + (3 - 2 * W) * V, .1f);
@@ -212,8 +212,8 @@ static void block(void) {
   if (mouth && !spoke) { int busy = lastOut == 0; for (int s = 0; s < 24; s++) if (shots[s].buf && shots[s].kind == 2 && !shots[s].in) { if (shots[s].pos < .07f * FA_RATE) busy = 1; shots[s].cut = 1; } if (busy) lastOut = 0; int k = FA_IN + (male ? 3 : 0), i = busy || !on || gGap > 8 ? -1 : shortIn(k); if (i >= 0) { play(k, i, 0, .5f, 1.12f, 2); lastOut = 0; } } // 앞의 숨이 들숨이었으면 또 들이쉬지 않는다
   spoke = mouth; // 말하는 동안에도 박자는 계속 세고, 말이 끝나면 앞서 쉰 숨의 반대쪽 차례부터 잇는다
   while (on && next < B) { // 다음 발걸음
-    int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = fmaxf(gEffort, .85f * U), bend = 1 + .06f * (2 * V - P) * tanhf(gap), want = gHeard; sway = sway * .9f + (rnd() - .5f) * .06f; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다
-    float l = lv * (firm ? step % 4 ? 1.05f : 1.6f : 1 + sway) * (1 + .12f * V) / powf(1 + want / (5 + 3 * U), 1), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2;
+    int t = next < 0 ? 0 : (int)next; float cad = gCad, eff = fmaxf(gEffort, .85f * U), bend = 1 + .06f * (2 * V - P) * tanhf(gap), want = fminf(gHeard, 100), x = clampf((want - 30) / 70, 0, 1); sway = sway * .9f + (rnd() - .5f) * .06f; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다
+    float l = lv * (firm ? step % 4 ? 1.05f : 1.6f : 1 + sway) * (1 + .12f * V) / (1 + want / (5 + 3 * U)) * (1 + .5f * x * x * (3 - 2 * x)), iv = cad > 0 ? 60 / cad : .85f; int lf = step % 2;
     if (cad > 0) { // 멈춰 서 있을 때는 숨소리만 낸다
       // 진짜로 달린 녹음을 걸음 순서 그대로 이어 쓴다. 이따금 다른 자리로 건너뛰되 왼발과 오른발은 지킨다
       int kind = other ? FA_STEP2 : FA_STEP, n = atomic_load(&count[kind]); if (n > 1) { if (walk < 0 || --leftOver < 0) { leftOver = 10 + (int)(rnd() * 20); walk = 2 * (int)(rnd() * (n / 2)) + lf; }

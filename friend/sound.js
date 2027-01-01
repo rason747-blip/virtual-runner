@@ -26,6 +26,7 @@ class Spot {
   }
   drop(x) { this.in.disconnect(x.g); x.g.disconnect(); x.c.disconnect(); }
 }
+const FAR = 100, afar = d => { const x = Math.max(0, Math.min(1, (d - 30) / (FAR - 30))); return 1 + .5 * x * x * (3 - 2 * x); }; // 멀어도 들리게 30m 뒤부터 조금씩 키우고, 100m 부터는 그대로 둔다
 class FriendSound {
   constructor() { this.gap = 3; this.heard = null; this.side = 1; this.ear = 'both'; this.voice = 'f'; this.on = false; this.cad = 180; this.effort = 0; this.foot = 0; this.puff = 0; this.exhale = 1; this.hard = false; this.nextStep = 0; this.bags = {}; this.talking = null; this.ready = false; this.files = {}; this.buf = {}; this.quiet = false; this.firm = false; this.fit = '1'; this.warm = this.calm = this.brush = this.hunt = this.win = 0; this.at = this.atV = 3; this.level = 1; this.other = false; this.far = 0; this.sway = 0; this.walk = this.turn = null; this.left = 0; }
   // 반대쪽 귀만 줄인다. 두 귀 소리를 섞지 않아야 귀에 닿는 시간 차이(바이노럴)가 산다. v: -1 왼쪽 ~ 1 오른쪽
@@ -71,7 +72,7 @@ class FriendSound {
   run(on) { this.on = on; if (this.ac) { if (on) this.at = this.gap; this.nextStep = this.ac.currentTime + .1; this.bus.gain.setTargetAtTime(on ? this.quiet ? .7 : 1 : 0, this.ac.currentTime, .15); if (!on) this.hush(); } }
   place() {
     const T = this.ac.currentTime, W = this.warm, H = this.hunt, V = this.win, Q = this.calm * (1 - H), P = this.brush; const K = 1 - Math.exp(-Math.min(.2, T - (this.atT ?? 0)) / .15), L = this.level; this.at = L ? this.at + (this.gap - this.at) * K : this.gap; this.atV = this.other ? this.atV + (this.far - this.atV) * K : this.at; this.atT = T; // 자리를 매끄럽게 옮긴다
-    const a = Math.abs(this.at), h = this.heard ?? a, t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), z = -this.at;
+    const a = Math.abs(this.at), h = Math.min(FAR, this.heard ?? a), t = this.ac.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .1), z = -this.at;
     const aV = Math.abs(this.atV), dim = z => Math.max(0, Math.min(1, (z - .2) / 1.5)), back = dim(z); // 뒤는 귓바퀴에 가려 어둡다. 앞의 밝기는 귀 울림 표에 들어 있다
     if (this.table) for (const x of [this.feet[0].spot, this.feet[1].spot, this.head]) x.move(this.table, this.at); if (this.table) this.headV.move(this.table, this.atV);
     const aside = g => { const u = Math.max(0, Math.min(1, g / 3)); return 1 - u * u * (3 - 2 * u); }, off = aside(this.at); // 앞으로 갈수록 정면으로 모인다
@@ -88,7 +89,7 @@ class FriendSound {
     while (this.nextStep < now + .16) {
       const t = this.nextStep, still = !this.cad, H = this.hunt, V = this.win, E = Math.max(this.effort, .85 * H), W = this.warm, P = this.brush, R = Math.random;
       this.sway = this.sway * .9 + (R() - .5) * .06; // 사람처럼 몇 걸음에 걸쳐 힘이 실렸다 빠진다
-      const N = this.other, l = this.level * (this.firm ? c4(this.foot) : 1 + this.sway) * (1 + .12 * V) / Math.pow(1 + (this.heard ?? Math.abs(this.gap)) / (5 + 3 * H), 1), left = this.foot % 2, iv = still ? .85 : 60 / this.cad, low = this.feet[left].low, bend = 1 + .06 * (2 * V - P) * Math.tanh(this.at); // 다가올 때 높고 지나가면 낮다
+      const N = this.other, d = Math.min(FAR, this.heard ?? Math.abs(this.gap)), l = this.level * (this.firm ? c4(this.foot) : 1 + this.sway) * (1 + .12 * V) / (1 + d / (5 + 3 * H)) * afar(d), left = this.foot % 2, iv = still ? .85 : 60 / this.cad, low = this.feet[left].low, bend = 1 + .06 * (2 * V - P) * Math.tanh(this.at); // 다가올 때 높고 지나가면 낮다
       if (!still) { // 멈춰 서 있을 때는 숨소리만 낸다
       // 진짜로 달린 녹음을 걸음 순서 그대로 이어 쓴다. 이따금 다른 자리로 건너뛰되 왼발과 오른발은 지킨다
       const S = N ? this.map.step2 : this.map.step; if (this.walk === null || --this.left < 0) { this.left = 10 + Math.floor(R() * 20); this.walk = 2 * Math.floor(R() * S.length / 2) + left; }
