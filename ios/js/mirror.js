@@ -8,7 +8,7 @@
   document.querySelector('#rGear b').textContent = document.querySelector('#pGear h2').textContent = '위치, 걸음, 시계';
   const nodes = all.map(e => [e.localName, e.id, { ...e.dataset }, id(e.parentElement), id(e.previousElementSibling), e.hidden, !!e.disabled, e.children.length ? '' : e.textContent]);
   window.ops = list => { for (const [i, p, v] of list) {
-    if (i < 0) { scrollTo(0, 0); continue; } const e = all[i], [k, n] = p.split(':');
+    if (i < 0) { toTop(); continue; } const e = all[i], [k, n] = p.split(':');
     if (k === 'h') e.innerHTML = v; else if (k === 'hidden' || k === 'disabled') e[k] = v; else if (k === 'v') { if (e.value !== v) e.value = v; } else if (k === 's') e.style[n] = v; else if (k === 'c') e.classList.toggle(n, v); else if (k === 'a') e.setAttribute(n, v);
   } };
   const tell = (t, e, key) => { let n = e.target; while (n && !at.has(n)) n = n.parentElement; if (n) send('event', [at.get(n), t, n.localName === 'input' ? n.value : null, key || null]); };

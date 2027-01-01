@@ -3,9 +3,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#c5402a">
 <title>같이 뛰는 친구</title>
 <link rel="preload" href="fonts/body.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=92">
+<link rel="stylesheet" href="style.css?v=93">
 </head><body>
 <section id="setup">
+<div class="page">
 <header class="track">
 <div id="skin"><i></i><i></i><i></i><i></i></div>
 <h1 class="off">같이 뛰는 친구</h1>
@@ -50,6 +51,7 @@
 </div>
 <p class="dim foot">화면이 꺼지면 측정과 소리가 멈춥니다. 주머니에 넣을 때는 터치 잠금을 쓰세요. 휴대폰 위치로 달릴 때는 이어폰 버튼으로 멈추고 이어 달릴 수 있습니다. 주변 소리가 들리게 하고 안전한 곳에서 달리세요. 친구 목소리는 AI로 만든 음성입니다. <a href="licenses.html">사용한 자료와 허가</a></p>
 </main>
+</div>
 <div class="pop" id="pHelp" hidden><button class="shade" id="xHelp" aria-label="닫기"></button><div role="dialog" aria-modal="true" aria-label="훈련 설명"><h2>훈련 설명</h2>
 <p id="trainT" class="how"></p>
 <div id="planBox"><h2>오늘 계획</h2><p class="dim" id="planA"></p></div>
@@ -125,11 +127,13 @@
 <div class="acts"><div id="scenes" role="group" aria-label="상황 골라 듣기" hidden><button data-s="all">처음부터</button><button data-s="next">다음 사람</button><button data-s="build">빌드업</button><button data-s="reps">인터벌</button><button data-s="zone">존2</button><button data-s="side">나란히</button><button data-s="flow">발맞춤</button><button data-s="pass">추월</button><button data-s="back">살짝 뒤처짐</button><button data-s="far">30 m 뒤처짐</button><button data-s="away">200 m 뒤처짐</button><button data-s="catch">따라잡기</button><button data-s="lure">끌어 주기</button><button data-s="wait">돌아와 주기</button><button data-s="hunt">쫓아오기</button><button data-s="duel">승부</button><button data-s="hard">힘든 구간</button><button data-s="end">마지막 500 m</button></div><div class="row" id="mood"><button id="tired"><span id="tiredT">오늘 힘들어</span><small>편하게 같이 뛰기</small></button><button id="wrap" hidden>마지막 500 m</button><button id="lockB">터치 잠금</button></div><div class="row"><button id="pause">일시정지</button><button id="end">종료</button></div></div>
 </section>
 <section id="done" hidden>
+<div class="page">
 <header class="track"><h1>달리기 완료</h1><p class="big"><output class="num" id="total"></output></p><p id="res"></p><div id="race" hidden></div></header>
 <main><div id="praise"></div><div id="sum"></div>
 <h2>다음 달리기 약속</h2><div class="list" id="vow"><button data-w="same">같은 거리 한 번 더</button><button data-w="far">0.5 km 더</button><button data-w="fast">1km를 5초 빠르게</button><button data-w="none">다음에 정하기</button></div><p class="dim" id="vowT" role="status"></p>
 <div id="shareBox"><h2>친한 친구와 겨루기</h2><p class="dim">링크를 받은 친구는 내 기록과 함께 달릴 수 있습니다. 이름, 거리, 구간별 시간만 담고 위치는 담지 않습니다.</p><label for="me">내 이름(선택)</label><input id="me" maxlength="12" autocomplete="nickname"><button id="share">기록 링크 보내기</button><p class="dim" id="shareT" role="status"></p></div></main>
+</div>
 <div class="bar"><button class="go" id="home">처음으로</button></div>
 </section>
 <div id="lock" hidden><b>터치 잠금 중</b><span>풀려면 2초 동안 누르세요</span></div>
-<script src="tracker.js?v=92"></script><script src="game.js?v=92"></script><script src="buddy.js?v=92"></script><script src="sound.js?v=92"></script><script src="app.js?v=92"></script><script src="dial.js?v=92"></script></body></html>
+<script src="tracker.js?v=93"></script><script src="game.js?v=93"></script><script src="buddy.js?v=93"></script><script src="sound.js?v=93"></script><script src="app.js?v=93"></script><script src="dial.js?v=93"></script></body></html>

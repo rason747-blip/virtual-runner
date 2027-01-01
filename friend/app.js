@@ -228,7 +228,7 @@ function plan(isDemo) {
 }
 const facts = () => { const t = Date.now(), odd = !!(bud.reps || bud.zone), a = runs(); return bud.log.facts({ ...(!bud.reps && bud.fin || { d: tr.distance(t), s: tr.elapsed(t) }), best: Math.max(0, ...a.map(r => r.d)), last: a.filter(r => !r.reps).at(-1) || null }).filter((k, i, l) => !odd || k === 'plong' || k === 'pbase').concat(odd ? ['pbase'] : []).slice(0, odd ? 1 : 9); };
 const SKY = { pace: '#c5402a', build: '#15578f', int: '#d99c22', zone: '#2c7a4c' }; // 훈련마다 다른 트랙 색
-const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; scrollTo(0, 0); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : id === 'setup' ? SKY[S.train] : '#c5402a'; };
+const show = id => { for (const s of ['setup', 'run', 'done']) $(s).hidden = s !== id; window.toTop?.(); document.querySelector('[name=theme-color]').content = id === 'run' ? '#0b0807' : id === 'setup' ? SKY[S.train] : '#c5402a'; };
 // 미리 듣기에서 골라 듣는 상황. 실제로는 몇 분 걸리는 일을 20초 남짓으로 줄여 들려준다. only: 그 방식에서만 생기는 일
 // [초, 앞뒤 m] 를 이어서 움직이고, say 의 [초, 말, 번호] 를 말한다. hard: 친구가 힘든 정도. lift: 따라잡는 동안 발소리가 또렷해진다
 const SCENES = {

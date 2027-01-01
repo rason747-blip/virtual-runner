@@ -1,3 +1,5 @@
+// 화면을 바꿀 때 맨 위로. 첫 화면과 완료 화면은 안쪽(.page)이 스크롤된다
+window.toTop = () => { scrollTo(0, 0); document.querySelectorAll('.page').forEach(e => e.scrollTop = 0); };
 // 줄자처럼 밀어서 맞추는 눈금. 값은 app.js 가 갖고 있고, 여기서는 버튼을 누르거나 숫자를 넣어 알린다
 (() => {
   const $ = i => document.getElementById(i), GAP = 13, mmss = s => Math.floor(s / 60) + "'" + String(s % 60).padStart(2, '0');

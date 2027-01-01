@@ -32,7 +32,7 @@ var window = globalThis, APP = {}; // APP: 앱이 부르는 함수들
     querySelectorAll: s => nodes.filter(n => n.tag === 'button' && (s === '#scenes button' ? n.dataset.s : n.parentNode?.dataset.k)), // app.js 가 쓰는 두 가지뿐
     addEventListener(t, f) { (docOn[t] ||= []).push(f); }
   };
-  window.addEventListener = (t, f) => { (winOn[t] ||= []).push(f); }; window.scrollTo = () => N.post('[[-1,"top",0]]');
+  window.addEventListener = (t, f) => { (winOn[t] ||= []).push(f); }; window.toTop = () => N.post('[[-1,"top",0]]');
   // 시간. 앱이 0.05초마다 깨운다
   const timers = new Map(); let tid = 0; const add = (f, ms, rep) => { timers.set(++tid, { f, at: Date.now() + (ms || 0), ms: ms || 0, rep }); return tid; };
   window.setTimeout = (f, ms) => add(f, ms, false); window.setInterval = (f, ms) => add(f, ms, true); window.clearTimeout = window.clearInterval = i => { timers.delete(i); };
