@@ -29,6 +29,9 @@ final class Sound {
     }
     private func run() -> Bool {
         if engine.isRunning || dummy != nil { return true }
+        #if targetEnvironment(simulator)
+        if Log.test { Log.put("가짜 스피커로 시험"); return pretend() } // 스피커 없는 맥의 가상 아이폰에서는 애플의 소리 기능이 응답을 기다리다 앱을 꺼 버린다
+        #endif
         var fault: Error?
         let broke = fa_try { do { try self.open() } catch { fault = error } }
         if broke == nil, fault == nil { return true }
@@ -79,6 +82,6 @@ final class Sound {
     func keep(_ alive: Bool) {
         if alive || fa_talking() != 0 { idle = Date() }
         if wanted, !engine.isRunning, dummy == nil, alive, Date().timeIntervalSince(tried) > 2 { revive() }
-        if wanted, Date().timeIntervalSince(idle) > 5 { wanted = false; dummy?.cancel(); dummy = nil; engine.stop(); try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        if wanted, Date().timeIntervalSince(idle) > 5 { wanted = false; if dummy != nil { dummy?.cancel(); dummy = nil; return }; engine.stop(); try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 }
