@@ -49,9 +49,10 @@ static float *cut(int slot, double at, double len, int *n) {
   if (mp3dec_ex_seek(d, from + skip)) { free(in); free(pcm); return NULL; }
   size_t got = mp3dec_ex_read(d, pcm, need - skip); for (size_t i = 0; i < got; i++) in[i + skip] = pcm[i] / 32768.f; free(pcm);
   *n = (int)(len * FA_RATE); float *o = malloc(sizeof *o * (*n + 1)); if (!o) { free(in); return NULL; }
+  double hc[2 * W + 1], hs[2 * W + 1]; for (int j = 0; j <= 2 * W; j++) { hc[j] = cos(M_PI * (j - W) / W); hs[j] = sin(M_PI * (j - W) / W); } // 같은 값을 되풀이해 셈하지 않는다
   for (int i = 0; i < *n; i++) {
-    double x = at * hz - from + (double)i * hz / FA_RATE; int c = (int)floor(x); float v = 0, w = 0;
-    for (int k = c - W + 1; k <= c + W; k++) { if (k < 0 || k >= need) continue; double t = x - k; float s = fabs(t) < 1e-6 ? 1 : (float)(sin(M_PI * t) / (M_PI * t)) * (.5f + .5f * cosf(PI * (float)t / W)); v += in[k] * s; w += s; }
+    double x = at * hz - from + (double)i * hz / FA_RATE; int c = (int)floor(x); if (hz == FA_RATE && x - c < 1e-6) { o[i] = c >= 0 && c < need ? in[c] : 0; continue; } float v = 0, w = 0; double sn = sin(M_PI * (x - c)) / M_PI, cs = cos(M_PI * (x - c) / W), ss = sin(M_PI * (x - c) / W);
+    for (int k = c - W + 1; k <= c + W; k++) { if (k < 0 || k >= need) continue; double t = x - k; int j = k - c + W; float s = fabs(t) < 1e-6 ? 1 : (float)((j & 1 ? -sn : sn) / t * (.5 + .5 * (cs * hc[j] + ss * hs[j]))); v += in[k] * s; w += s; }
     o[i] = w ? v / w : 0;
   }
   o[*n] = 0; free(in); return o;

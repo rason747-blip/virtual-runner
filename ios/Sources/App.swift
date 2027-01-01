@@ -3,7 +3,7 @@ import WebKit
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     static let screen = Screen() // 화면이 꺼진 동안 iOS 가 창을 거둬 가도 달리기가 이어지게 앱이 들고 있는다
-    func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { Log.put("앱 시작"); return true }
+    func application(_ app: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { Log.watch(); Log.put("앱 시작"); return true }
 }
 
 /// iOS 27 부터는 창을 이 방식으로 띄워야 앱이 켜진다
@@ -18,9 +18,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// 시험할 때만 기록을 남긴다
 enum Log {
     static let test = ProcessInfo.processInfo.environment["FRIEND_TEST"] != nil, t0 = Date()
+    private static let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("log.txt")
+    static func watch() { if test { fa_watch(file.path) } }
     static func put(_ s: String) {
         guard test else { NSLog("%@", s); return }
-        let u = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("log.txt"), d = Data("\(Int(Date().timeIntervalSince(t0)))초 \(s)\n".utf8)
+        let u = file, d = Data("\(Int(Date().timeIntervalSince(t0)))초 \(s)\n".utf8)
         if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(d); try? h.close() } else { try? d.write(to: u) }
     }
 }

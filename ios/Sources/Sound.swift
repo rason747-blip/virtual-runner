@@ -7,7 +7,8 @@ final class Sound {
     private let top = UnsafeMutablePointer<Float>.allocate(capacity: 1)
     private var knob = 0, taught = false // knob 이어폰 버튼: 0 안 씀, 1 달리는 중, 2 멈춤
     var pressed: () -> Void = {}
-    var state: String { engine.isRunning ? "켜짐" : "꺼짐" }
+    private var dummy: DispatchSourceTimer? // 시험하는 맥에 스피커가 없을 때만 쓰는 가짜 스피커
+    var state: String { engine.isRunning ? "켜짐" : dummy != nil ? "가짜" : "꺼짐" }
     func peak() -> Float { let v = top.pointee; top.pointee = 0; return v }
 
     init() {
@@ -27,19 +28,30 @@ final class Sound {
         Log.put("소리 준비"); wanted = true; idle = Date(); let ok = run(); Log.put("소리 시작 \(ok)"); return ok
     }
     private func run() -> Bool {
-        if engine.isRunning { return true }
-        do {
-            try session()
-            if node == nil {
-                let f = AVAudioFormat(standardFormatWithSampleRate: Double(FA_RATE), channels: 2)!, top = self.top
-                let n = AVAudioSourceNode(format: f) { _, _, frames, list in
-                    let b = UnsafeMutableAudioBufferListPointer(list); guard b.count == 2, let l = b[0].mData?.assumingMemoryBound(to: Float.self), let r = b[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
-                    fa_render(l, r, Int32(frames)); var m = top.pointee; for i in 0..<Int(frames) { m = max(m, abs(r[i])) }; top.pointee = m; return noErr
-                }
-                engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: f); node = n
+        if engine.isRunning || dummy != nil { return true }
+        var fault: Error?
+        let broke = fa_try { do { try self.open() } catch { fault = error } }
+        if broke == nil, fault == nil { return true }
+        Log.put("소리 오류 \(broke ?? fault?.localizedDescription ?? "")")
+        if broke != nil { engine = AVAudioEngine(); node = nil } // 망가진 것은 버리고 다음에 새로 연다
+        return Log.test && pretend()
+    }
+    private func open() throws {
+        try session(); Log.put("소리 길 열림 \(AVAudioSession.sharedInstance().sampleRate)")
+        if node == nil {
+            let f = AVAudioFormat(standardFormatWithSampleRate: Double(FA_RATE), channels: 2)!, top = self.top
+            let n = AVAudioSourceNode(format: f) { _, _, frames, list in
+                let b = UnsafeMutableAudioBufferListPointer(list); guard b.count == 2, let l = b[0].mData?.assumingMemoryBound(to: Float.self), let r = b[1].mData?.assumingMemoryBound(to: Float.self) else { return noErr }
+                fa_render(l, r, Int32(frames)); var m = top.pointee; for i in 0..<Int(frames) { m = max(m, abs(r[i])) }; top.pointee = m; return noErr
             }
-            engine.prepare(); try engine.start(); return true
-        } catch { Log.put("소리 오류 \(error.localizedDescription)"); return false }
+            engine.attach(n); engine.connect(n, to: engine.mainMixerNode, format: f); node = n; Log.put("소리 이음")
+        }
+        engine.prepare(); try engine.start()
+    }
+    private func pretend() -> Bool {
+        let n = 2205, l = UnsafeMutablePointer<Float>.allocate(capacity: n), r = UnsafeMutablePointer<Float>.allocate(capacity: n), top = self.top
+        let t = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "dummy")); t.schedule(deadline: .now(), repeating: 0.05)
+        t.setEventHandler { fa_render(l, r, Int32(n)); var m = top.pointee; for i in 0..<n { m = max(m, abs(r[i])) }; top.pointee = m }; t.resume(); dummy = t; return true
     }
     /// 이어폰 버튼은 소리를 혼자 쓰는 앱에만 온다. 다른 음악이 나오고 있으면 함께 듣는 쪽을 고른다
     private func session() throws {
@@ -66,7 +78,7 @@ final class Sound {
     /// 달리는 동안은 켜 두고, 끝나면 마지막 말까지 들려준 뒤 끈다
     func keep(_ alive: Bool) {
         if alive || fa_talking() != 0 { idle = Date() }
-        if wanted, !engine.isRunning, alive, Date().timeIntervalSince(tried) > 2 { revive() }
-        if wanted, Date().timeIntervalSince(idle) > 5 { wanted = false; engine.stop(); try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        if wanted, !engine.isRunning, dummy == nil, alive, Date().timeIntervalSince(tried) > 2 { revive() }
+        if wanted, Date().timeIntervalSince(idle) > 5 { wanted = false; dummy?.cancel(); dummy = nil; engine.stop(); try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 }
