@@ -32,7 +32,7 @@ const setPace = (k, v) => { v = Math.max(180, Math.min(600, v)); if (S.train ===
 // 존2 심박수 범위. 가민이 보낸 값(zw)이 먼저고, 없으면 직접 넣은 값이나 최대 심박수의 60~70%
 const band = () => S.zw ? { lo: S.zw[0], hi: S.zw[1] } : ({ lo: S.zlo || Math.round(S.top * .6), hi: S.zhi || Math.round(S.top * .7) });
 const aim = () => { if (S.train === 'zone') return { metres: 0, zone: { ...band(), time: S.mins * 60 } }; if (S.train === 'int') return { metres: 0, reps: repSet() }; if (S.train === 'build') return { metres: S.len * 1000, build: climb() }; if (S.by === 'time') return { metres: 0, time: S.mins * 60 }; if (S.by === 'free') return { metres: 0 }; const f = S.by === 'feel' && feelPlan(runs(), S.feel, Date.now()); return f ? { metres: f.dare * 1000, least: f.least * 1000 } : { metres: S.len * 1000 }; };
-let feel = new Feel(), tr = null, bud = null, cad = null, fix = null, gpsId = null, demo = false, demoV = 0, lock = null, prev = 0, gap = 0, endAsk = 0, beats = 0, beatN = 0;
+let feel = new Feel(), tr = null, bud = null, fix = null, gpsId = null, demo = false, demoV = 0, lock = null, prev = 0, gap = 0, endAsk = 0, beats = 0, beatN = 0;
 const watch = { beat: null, beatAt: 0, speed: null, cadence: null, total: null, runAt: 0, state: null, more: null }; // 시계나 센서가 보낸 마지막 값
 const links = []; // 연결한 기기들. 시계와 심박 벨트처럼 여러 대를 함께 쓸 수 있다
 const holdOf = l => l?.cloud ? 15000 : 6000; // 인터넷을 거치는 시계 앱은 늦게 올 수 있어 더 기다린다
@@ -206,13 +206,6 @@ $('gps').onclick = () => {
     if (tr && !demo && !watchRuns(Date.now())) tr.fix(fix); $('gps').textContent = '켜짐'; $('gpsT').textContent = `오차 약 ${Math.round(c.accuracy)} m`; if (!tr) ui();
   }, e => { if (e.code === 1) { navigator.geolocation.clearWatch(gpsId); gpsId = null; warned = true; gpsSay('위치 사용이 거부됐습니다. 휴대폰 설정에서 이 브라우저의 위치를 허용해 주세요.', true); ui(); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 };
-$('mot').onclick = async () => {
-  if (cad) return; try {
-    if (typeof DeviceMotionEvent === 'undefined' || DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') throw 0;
-    cad = new Cadence(); addEventListener('devicemotion', e => { const a = e.accelerationIncludingGravity; if (a && a.x !== null) cad.add(a.x, a.y, a.z, Date.now()); }); $('mot').textContent = '켜짐';
-  } catch { cad = null; $('motT').textContent = '움직임 센서를 쓸 수 없습니다.'; }
-};
-
 const awake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch {} };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && tr) { awake(); snd.ac?.resume(); hum(); } });
 // 달리기 전 상황(지난 기록, 약속, 시간)을 보고 친구를 정한다
@@ -307,7 +300,7 @@ function tick() {
   if (demo && going) { demoV = 1000 / S.goal * (bud.duel.racing ? bud.duel.ref * S.goal / 1000 * (1 + bud.duel.edge + .02 * Math.sin(el / 7)) : bud.duel.phase ? 1 : 1 + .3 * Math.sin(el / 9 - 1.2)); // 미리 듣기에서도 승부를 들려준다
     if (chase) { if (el > 6 && el < 8 && bud.friend.d - tr.distance(t) < 30) bud.friend.d = tr.distance(t) + 36; demoV = 1000 / S.goal * (el < 6 ? 1 : el < 32 ? .75 : gap > 1 ? 1.5 : 1); }
     if (!tr.last || t - tr.last.t >= 990) tr.watch(demoV, null, t); }
-  const fr = bud.friend, beat = chase ? 150 : demo ? Math.round(150 + 18 * Math.sin(el / 20)) : beatNow(t), c = demo ? 172 : watch.cadence > 0 && t - watch.runAt < holdOf(watch.runBy) ? watch.cadence : cad?.value(t) ?? null, mine = tr.distance(t);
+  const fr = bud.friend, beat = chase ? 150 : demo ? Math.round(150 + 18 * Math.sin(el / 20)) : beatNow(t), c = demo ? 172 : watch.cadence > 0 && t - watch.runAt < holdOf(watch.runBy) ? watch.cadence : null, mine = tr.distance(t);
   if (going && scene) play(dt);
   else if (going) {
     const live = !!tr.last && t - tr.last.t < (watchRuns(t) ? 5000 : 4000), up = watchRuns(t) && !demo ? watch.more?.a : tr.alt;

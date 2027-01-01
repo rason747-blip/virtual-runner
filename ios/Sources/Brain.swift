@@ -1,12 +1,11 @@
 import AVFoundation
 import CoreLocation
-import CoreMotion
 import JavaScriptCore
 import UIKit
 
-/// 친구의 판단(웹판 JS)을 돌리고 위치, 움직임, 소리, 화면을 이어 준다. 화면이 꺼져도 위치와 소리가 앱을 깨워 둔다
+/// 친구의 판단(웹판 JS)을 돌리고 위치, 소리, 화면을 이어 준다. 화면이 꺼져도 위치와 소리가 앱을 깨워 둔다
 final class Brain: NSObject, CLLocationManagerDelegate {
-    private let js = JSContext()!, gps = CLLocationManager(), motion = CMMotionManager(), sound = Sound(), wire = Wire()
+    private let js = JSContext()!, gps = CLLocationManager(), sound = Sound(), wire = Wire()
     private weak var screen: Screen?
     private var app: JSValue!, timer: Timer?, wantGps = false, booted = false, shown = true
     private let test = Log.test; private var beats = 0
@@ -36,10 +35,6 @@ final class Brain: NSObject, CLLocationManagerDelegate {
     private func text(_ name: String) -> String { Files.url(name).flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" }
     private func run(_ f: String) { js.evaluateScript(text(f), withSourceURL: URL(string: f)) }
     private func beat() {
-        if motion.isAccelerometerAvailable, !motion.isAccelerometerActive, call("wantsMotion", [])?.toBool() == true {
-            motion.accelerometerUpdateInterval = 0.02
-            motion.startAccelerometerUpdates(to: .main) { [weak self] d, _ in if let a = d?.acceleration { self?.call("motion", [a.x * 9.81, a.y * 9.81, a.z * 9.81]) } }
-        }
         call("beat", []); beats += 1; if !shown, wantGps, beats % 200 == 0, !alive { gps.stopUpdatingLocation() } // 화면이 꺼진 채 끝났으면 배터리를 쓰지 않는다. 다시 열면 켠다
         if test { selfTest() }
     }

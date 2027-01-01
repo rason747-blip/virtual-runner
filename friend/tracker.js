@@ -61,20 +61,6 @@ class Tracker {
   average(t) { const d = this.distance(t); return d > 50 ? this.elapsed(t) / d * 1000 : null; }
 }
 
-// 가속도 크기의 봉우리를 세어 분당 걸음 수를 구한다
-class Cadence {
-  constructor() { this.mean = 9.8; this.steps = []; this.up = false; }
-  add(x, y, z, t) {
-    const m = Math.hypot(x, y, z); this.mean += (m - this.mean) * .05; const v = m - this.mean;
-    if (!this.up && v > 2.5 && (!this.steps.length || t - this.steps.at(-1) > 240)) { this.up = true; this.steps.push(t); if (this.steps.length > 13) this.steps.shift(); }
-    else if (v < .5) this.up = false;
-  }
-  value(t) {
-    const s = this.steps; if (s.length < 6 || t - s.at(-1) > 2000) return null;
-    return Math.round(60000 * (s.length - 1) / (s.at(-1) - s[0]));
-  }
-}
-
 function parseHeartRate(view) { return view.getUint8(0) & 1 ? view.getUint16(1, true) : view.getUint8(1); }
 
 // 블루투스 러닝 센서 값 (Running Speed and Cadence Measurement)

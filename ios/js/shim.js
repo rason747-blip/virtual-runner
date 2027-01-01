@@ -43,7 +43,6 @@ var window = globalThis, APP = {}; // APP: 앱이 부르는 함수들
   let es = null; window.EventSource = class { constructor(u) { this.u = u; this.f = {}; this.buf = ''; this.readyState = 0; es = this; N.stream(u); } addEventListener(t, f) { this.f[t] = f; } close() { this.readyState = 2; if (es === this) { es = null; N.stream(''); } } };
   const stream = s => { const me = es; if (!me) return; if (s === null) { me.buf = ''; setTimeout(() => { if (es === me) N.stream(me.u); }, 3000); return; }
     me.readyState = 1; const all = (me.buf + s).replace(/\r/g, '').split('\n\n'); me.buf = all.pop(); for (const x of all) { const g = k => x.split('\n').filter(l => l.startsWith(k + ':')).map(l => l.slice(k.length + 1).trim()).join('\n'); if (es === me) me.f[g('event') || 'message']?.({ data: g('data') }); } };
-  window.DeviceMotionEvent = class { };
   const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'; // 기록 링크에 쓴다
   window.btoa = s => { let o = ''; for (let i = 0; i < s.length; i += 3) { const n = s.charCodeAt(i) << 16 | (s.charCodeAt(i + 1) || 0) << 8 | (s.charCodeAt(i + 2) || 0); o += A64[n >> 18] + A64[n >> 12 & 63] + (i + 1 < s.length ? A64[n >> 6 & 63] : '=') + (i + 2 < s.length ? A64[n & 63] : '='); } return o; };
   window.atob = s => { let o = '', b = 0, n = 0; for (const c of s.replace(/=+$/, '')) { const v = A64.indexOf(c); if (v < 0) throw Error('atob'); b = b << 6 | v; n += 6; if (n >= 8) { n -= 8; o += String.fromCharCode(b >> n & 255); b &= (1 << n) - 1; } } return o; };
@@ -68,8 +67,6 @@ var window = globalThis, APP = {}; // APP: 앱이 부르는 함수들
     stream: run(stream), // 시계 신호 조각, 끊기면 null
     press: run(() => keyOn.pause?.()), // 이어폰 버튼
     noFix: run(code => pos?.no({ code })),
-    motion: (x, y, z) => { for (const f of winOn.devicemotion || []) f({ accelerationIncludingGravity: { x, y, z } }); },
-    wantsMotion: () => !!winOn.devicemotion,
     shared: run(ok => { const s = share; share = null; if (s) ok ? s.ok() : s.no({ name: 'AbortError' }); }),
   });
 }
