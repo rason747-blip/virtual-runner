@@ -1,5 +1,5 @@
 // 친구의 발소리, 숨소리, 말. gap 은 +면 친구가 앞(m)
-const VER = '8', NEW = { 'sfx.mp3': '21', 'sounds.json': '24', 'f.mp3': '10', 'm.mp3': '9', 'shout.json': '12', 'shout-m.mp3': '10', 'shout-f.mp3': '12', 'ears-1.bin': '16', 'ears-2.bin': '16', 'ears-3.bin': '16', 'ears-4.bin': '16', 'ears-5.bin': '16', 'lead.json': '14', 'lead-f.mp3': '13', 'lead-m.mp3': '13', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
+const VER = '8', NEW = { 'sfx.mp3': '21', 'sounds.json': '24', 'f.mp3': '10', 'm.mp3': '9', 'shout.json': '12', 'shout-m.mp3': '10', 'shout-f.mp3': '12', 'ears-1.bin': '16', 'ears-2.bin': '16', 'ears-3.bin': '16', 'ears-4.bin': '16', 'ears-5.bin': '16', 'lead.json': '15', 'lead-f.mp3': '14', 'lead-m.mp3': '14', 'next.json': '9', 'next-f.mp3': '9', 'next-m.mp3': '9' }; // 파일을 바꾸면 올린다
 const GUST = 1.2; // 바람의 크기
 const LAND = .035; // 발소리 녹음에서 발이 땅에 닿는 순간(초)
 const c4 = n => n % 4 ? 1.05 : 1.6; // 박자를 잡아 줄 때는 네 걸음마다 또렷하게
