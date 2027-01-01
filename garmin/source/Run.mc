@@ -6,6 +6,7 @@ using Toybox.Communications;
 using Toybox.Position;
 using Toybox.Sensor;
 using Toybox.System;
+using Toybox.UserProfile;
 using Toybox.WatchUi;
 
 // 0 준비, 1 달리는 중, 2 일시정지, 3 저장함
@@ -22,6 +23,8 @@ class Run {
     hidden var busy as Boolean = false;
     hidden var sentAt as Number = -99999;
     hidden var fails as Number = 0;
+    hidden var low as Number = 0; // 시계에 설정된 달리기 존2의 아래와 위. 모르면 0
+    hidden var high as Number = 0;
 
     function initialize() { loadCode(); }
 
@@ -31,7 +34,14 @@ class Run {
         link = code.length() < 20 ? -2 : 0;
     }
 
+    // 존마다의 경계: [존1 최소, 존1 최대, 존2 최대, ...]
+    function loadZone() as Void {
+        var z = UserProfile.getHeartRateZones(UserProfile.HR_ZONE_SPORT_RUNNING);
+        if (z != null && z.size() > 2 && z[1] != null && z[2] != null && z[2] > z[1]) { low = z[1] + 1; high = z[2]; }
+    }
+
     function open() as Void {
+        loadZone();
         Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE]);
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
     }
@@ -82,6 +92,7 @@ class Run {
         if (busy || link == -2) { return; }
         var i = Activity.getActivityInfo();
         var d = { "n" => System.getTimer(), "s" => state } as Dictionary<Object, Object>;
+        if (high > 0) { d.put("l", low); d.put("m", high); }
         if (i != null) {
             if (i.currentSpeed != null) { d.put("v", i.currentSpeed); }
             d.put("d", i.elapsedDistance != null ? i.elapsedDistance : 0);

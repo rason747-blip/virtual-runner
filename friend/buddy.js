@@ -94,11 +94,11 @@ class Friend {
 }
 
 // 존2: 친구의 자리를 거리가 아니라 내 심박수로 정한다. 범위 안이면 바로 옆, 넘으면 뒤로, 못 미치면 앞으로 간다
-// 심박수는 늦게 오르므로 오르는 빠르기를 보고 넘기 전에 먼저 조금 처진다. 심박수가 없으면 편한 페이스(easy, m/s)와 견준다
+// 심박수는 늦게 오르므로 오르는 빠르기를 보고 넘기 전에 먼저 조금 처진다. 심박수가 없으면 그동안 존2에서 뛰던 속도와 견준다
 const ZONE = { ahead: 20, warm: 240, fast: 1.07, slow: .92, back: 12, front: 14, over: 5, under: 8, rise: 3, again: [0, 45, 90, 180, 300], calm: 75 }; // calm: 멈췄다 다시 뛸 때 심박수가 돌아오기를 기다리는 시간
 class Zone {
-  constructor({ lo, hi, time = 0 }, easy) {
-    this.lo = lo; this.hi = hi; this.time = time; this.ref = easy; this.gap = SIDE; this.effort = .12; this.h = null; this.off = 0; this.kind = 'in'; this.by = ''; this.held = 0; this.ring = []; this.n = 0; this.up = 0;
+  constructor({ lo, hi, time = 0 }) {
+    this.lo = lo; this.hi = hi; this.time = time; this.ref = 0; this.sure = 0; this.gap = SIDE; this.effort = .12; this.h = null; this.off = 0; this.kind = 'in'; this.by = ''; this.held = 0; this.ring = []; this.n = 0; this.up = 0;
     this.ready = this.been = this.over = this.told = false; this.inside = this.known = 0; this.times = 0; this.last = 0; this.at = {}; // inside: 존2에 머문 시간, known: 심박수를 안 시간
   }
   // beat 심박수(없으면 null), avg 최근 평균 속도, still 멈춰 있음, walk 걷는 중. 할 말이 있으면 {say, pick}
@@ -111,11 +111,11 @@ class Zone {
     else if (h !== null && h > (was === 'over' && this.by === 'h' ? hi - 1 : hi)) { kind = 'over'; far = Math.max(0, h - hi); by = 'h'; }
     else if (h !== null && this.ready && t > (this.wait || 0) && h < (was === 'under' && this.by === 'h' ? lo + 1 : lo)) { kind = 'under'; far = Math.max(0, lo - h); by = 'h'; }
     else if (h !== null && h > (lo + hi) / 2 && h + this.up > hi) { kind = 'rise'; by = 'h'; }
-    else if (h === null || !this.ready) { const f = was === 'over' ? .02 : 0, s = was === 'under' ? .02 : 0;
-      if (q > ZONE.fast - f) { kind = 'over'; far = Math.max(0, q - ZONE.fast) * 60; by = 'p'; } else if (h === null && t > Math.max(60, this.wait || 0) && q < ZONE.slow + s) { kind = 'under'; far = Math.max(0, ZONE.slow - q) * 60; by = 'p'; } }
+    else if (h === null && this.sure > 120) { const f = was === 'over' ? .02 : 0, s = was === 'under' ? .02 : 0;
+      if (q > ZONE.fast - f) { kind = 'over'; far = Math.max(0, q - ZONE.fast) * 60; by = 'p'; } else if (t > (this.wait || 0) && q < ZONE.slow + s) { kind = 'under'; far = Math.max(0, ZONE.slow - q) * 60; by = 'p'; } }
     if (kind !== was || by !== this.by) { this.held = 0; if (kind !== 'rise' && !(was === 'rise' && kind === 'over')) this.times = 0; } else this.held += dt; this.kind = kind; this.by = by; this.far = far;
     if (!this.over) { if (h !== null) { this.known += dt; if (h >= lo && h <= hi) this.inside += dt; } }
-    if (h !== null && h >= lo && h <= hi && !still && !walk && avg > 1.2) this.ref += (avg - this.ref) * Math.min(1, dt / 120); // 존2에 있을 때의 속도를 익혀 두었다가 심박수가 끊기면 쓴다
+    if (h !== null && h >= lo && h <= hi && !still && !walk && avg > 1.2) { this.sure += dt; this.ref = this.ref ? this.ref + (avg - this.ref) * Math.min(1, dt / 120) : avg; } // 존2에 있을 때의 속도를 익혀 두었다가 심박수가 끊기면 쓴다
     const to = kind === 'over' ? -Math.min(ZONE.back, 3 + far * .8) : kind === 'under' ? Math.min(ZONE.front, 3.5 + far * .7) : kind === 'rise' ? -2.2 : SIDE, d = Math.min(dt, 5);
     this.gap += Math.max(-1.5 * d, Math.min(1.5 * d, (to - this.gap) * (1 - Math.exp(-d / 2.5))));
     this.effort += ((kind === 'over' ? Math.min(1, .6 + far / 25) : kind === 'rise' ? .4 : .12) - this.effort) * (1 - Math.exp(-d / 5)); // 숨소리가 내 몸의 거울이다
@@ -279,7 +279,7 @@ class Buddy {
   // duel: Duel 설정, past: 함께 뛸 저장된 기록, who: 'me' 지난번의 나 | 'rv' 친한 친구, intro: 처음에 할 말들, back: 오랜만에 달림, night: 밤, praise: 완주 뒤 할 칭찬을 고르는 함수
   constructor({ goal, soft = true, top = null, metres = 0, duel = {}, past = null, who = 'me', intro = [], back = false, night = false, praise = null, time = 0, least = 0, build = 0, reps = null, cadence = 180, first = 'start', zone = null }) { // top: 최대 심박수(null 이면 심박수 무시), time: 시간으로 정했을 때(초), least: 이만큼만 뛰어도 성공인 거리(m), build: 빌드업 { slow 시작 페이스, every 간격 }, reps: 인터벌 설정, cadence: 친구가 뛸 때 1분 동안의 걸음 수, first: 출발할 때 하는 첫마디, zone: 존2 설정 { lo, hi, time }
     this.end = goal; this.build = past || !metres ? 0 : build; if (this.build) goal = buildPace(goal, build, metres, 0); if (past) reps = null; this.reps = reps && new Reps(reps); if (reps) { metres = time = least = 0; duel = { on: false, final: false }; }
-    this.zone = zone && new Zone(zone, 1000 / goal); if (zone) { metres = time = least = 0; duel = { on: false, final: false }; soft = true; }
+    this.zone = zone && new Zone(zone); if (zone) { metres = time = least = 0; duel = { on: false, final: false }; soft = true; }
     this.time = time; this.least = least; this.open = !metres;
     this.past = past; this.who = who; this.intro = intro.slice(); this.metres = metres; this.praise = praise; this.duel = new Duel(past ? { on: false, final: false } : duel); this.log = new Log(); if (past) { goal = past.s / past.d * 1000; soft = false; }
     this.stopAt = this.lostAt = -1e9; this.firm = 0; this.speeds = []; this.km = 0; this.halfSaid = this.tired = false; this.chunks = 0; this.asked = null; this.flip = false; this.doneAt = 0; this.extra = 0;
